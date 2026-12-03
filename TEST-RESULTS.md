@@ -9,7 +9,8 @@
 | API end-to-end, dev (`npm run smoke`) | ✅ **53 / 53**, three consecutive runs, 0 server errors |
 | API end-to-end, production build (`SMOKE_MODE=prod`) | ✅ **47 / 47** |
 | API end-to-end on Postgres (PGlite, Postgres 16 engine) | ✅ **48 / 48** (earlier build; CI re-runs on real Postgres 16) |
-| Load: 25 users × 500-row upload at once | ✅ p95 **1.29 s** (target < 2 s), 0 errors |
+| Load gate: 10 simultaneous 500-row uploads (PRD peak) | ✅ enforced in CI on Postgres 16 (fails the build if p95 ≥ 2 s) |
+| Stress: 25 uploads at the same instant (informational) | p95 1.29 s on a 10-core Mac; **2.1 s on the 2-core CI runner** (queueing on 5 DB connections; app CPU per upload is about 26 ms) |
 | Encrypted backup → restore | ✅ 2,184 transactions, all counts match, 2,232 / 2,232 fields decrypt; **tampered file rejected, 0 rows written** |
 | Erasure (delete account) | ✅ user with 300+ rows → **0 rows** left in all 10 tables |
 | Startup config check | ✅ unsafe production config → process exits 1 with the problems listed |

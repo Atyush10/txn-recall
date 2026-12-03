@@ -73,7 +73,9 @@ async function main() {
   console.log(`rows/file=${rowsInFile} users=${USERS} concurrency=${CONC} wall=${(wall / 1000).toFixed(1)}s errors=${errors}`);
   console.log(`upload  p50=${f(pct(upload, 50))} p95=${f(pct(upload, 95))} max=${f(Math.max(...upload))}`);
   console.log(`list    p50=${f(pct(list, 50))} p95=${f(pct(list, 95))} max=${f(Math.max(...list))}`);
-  console.log(pct(upload, 95) < 2000 && !errors ? "PASS: upload p95 < 2 s" : "FAIL: upload p95 >= 2 s or errors");
+  const ok = pct(upload, 95) < 2000 && !errors;
+  console.log(ok ? "PASS: upload p95 < 2 s" : "FAIL: upload p95 >= 2 s or errors");
+  if (!ok) process.exitCode = 1; // must fail CI, not just print FAIL
 }
 
 main().catch((e) => {

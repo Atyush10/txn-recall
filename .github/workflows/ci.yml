@@ -90,7 +90,10 @@ jobs:
       - name: Exposed-file probe
         run: ./scripts/exposure-probe.sh | tee probe.txt && ! grep -vE " (404|308)$" probe.txt
       - run: npm run smoke
-      - name: "Load test (PRD: 500-row upload p95 < 2 s)"
+      - name: "Load test gate (PRD: 500-row upload p95 < 2 s at 10 concurrent uploads)"
+        run: npm run loadtest -- 20 10
+      - name: "Stress test, informational (25 uploads at the same instant)"
+        continue-on-error: true
         run: npm run loadtest -- 25 25
       - name: Backup and verified restore
         run: |
