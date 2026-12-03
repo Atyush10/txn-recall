@@ -53,7 +53,7 @@ Enrichment runs at read time from the stored raw lines, so new rules apply to pa
    npm run build:pg     # generates the Postgres client and builds
    npm start
    ```
-   Money columns are `BigInt` paise.
+   Money columns are `BigInt` paise. Size the connection pool for the peak (25 simultaneous uploads per instance) by adding `?connection_limit=25&pool_timeout=20` to `DATABASE_URL`. Prisma's default is only (CPU cores × 2 + 1), and your database must allow (instances × 25) connections, or put PgBouncer in front.
 2. **Secrets.** Put `ENCRYPTION_KEY_V1`, `ENCRYPTION_KEY_CURRENT=v1` and `HMAC_KEY` (32 bytes each, base64) in a secret manager and back them up. Losing them makes every encrypted field unreadable.
 3. **Proxy.** Set `TRUSTED_PROXY_HOPS` to the number of proxies that append to `X-Forwarded-For`. On Vercel, the platform header is used automatically. If this isn't set, every client shares one rate-limit bucket. That fails safe, but it's strict.
 4. **Email (required: sign-up confirmation and password reset).** Set `RESEND_API_KEY` and `EMAIL_FROM`, and add the provider's SPF/DKIM records to your domain's DNS.

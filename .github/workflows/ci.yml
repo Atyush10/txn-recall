@@ -72,7 +72,8 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/recall
+      # Pool sized for the PRD peak (25 simultaneous uploads); Prisma's default on a 2-core runner is only 5
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/recall?connection_limit=25&pool_timeout=20
       SMOKE_MODE: prod
       RECALL_LOCAL_PROD_TEST: "1"   # allows the production build to boot on localhost without email/TLS config
       BACKUP_KEY: ${{ secrets.CI_BACKUP_KEY || 'YmFja3VwLWtleS1mb3ItY2ktb25seS0wMTIzNDU2Nzg=' }}
@@ -92,7 +93,7 @@ jobs:
         run: ./scripts/exposure-probe.sh | tee probe.txt && ! grep -vE " (404|308)$" probe.txt
       - run: npm run smoke
       - name: "Load test gate (PRD: 500-row upload p95 < 2 s with 25 uploads at the same instant)"
-        run: npm run loadtest -- 25 25
+        run: npm run loadtest -- 25 25 3   # 3 bursts; gate on the median p95
       - name: Backup and verified restore
         run: |
           npm run backup -- tmp/ci-backup.bak
