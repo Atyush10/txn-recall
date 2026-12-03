@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Probes a running server for files that must never be web-accessible. Every line should print 404.
 B=${BASE_URL:-http://localhost:3012}
+if [ "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/health")" != "200" ]; then
+  echo "server unreachable at $B (start it and wait for /api/health first)"; exit 1
+fi
 while read -r p; do
   [ -z "$p" ] && continue
   code=$(curl -s -o /dev/null -w '%{http_code}' --path-as-is "$B$p")

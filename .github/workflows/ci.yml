@@ -86,9 +86,9 @@ jobs:
         run: npx prisma migrate diff --from-migrations prisma/postgres/migrations --to-schema-datamodel prisma/postgres/schema.prisma --shadow-database-url "postgresql://postgres:postgres@localhost:5432/postgres" --exit-code
       - run: npm run build:pg
       - run: npm start > prod.log 2>&1 &
+      - run: npx wait-on -t 120000 http://localhost:3012/api/health
       - name: Exposed-file probe
         run: ./scripts/exposure-probe.sh | tee probe.txt && ! grep -vE " (404|308)$" probe.txt
-      - run: npx wait-on -t 120000 http://localhost:3012/api/health
       - run: npm run smoke
       - name: "Load test (PRD: 500-row upload p95 < 2 s)"
         run: npm run loadtest -- 25 25
