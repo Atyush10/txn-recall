@@ -1,0 +1,163 @@
+// GENERATED from prisma/schema.prisma by scripts/postgres-schema.mjs — do not edit by hand.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  aiEnabled    Boolean  @default(false)
+  /// Null until the address is confirmed; unverified accounts can't sign in and are purged after 7 days
+  emailVerifiedAt DateTime?
+  createdAt    DateTime @default(now())
+
+  sessions     Session[]
+  statements   Statement[]
+  transactions Transaction[]
+  rules        Rule[]
+  notes        QuickNote[]
+  budgets      Budget[]
+  consents     Consent[]
+  resetTokens  PasswordResetToken[]
+  verifyTokens EmailVerificationToken[]
+}
+
+/// Each signup attempt gets its own token bound to the password chosen in that attempt.
+/// Finishing verification requires that password, so a link from someone else's signup is useless
+/// (prevents account pre-hijacking).
+model EmailVerificationToken {
+  id           String   @id // SHA-256 of token
+  userId       String
+  passwordHash String
+  name         String?
+  attempts     Int      @default(0)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Session id = SHA-256 of the cookie token; the raw token never touches the DB.
+model Session {
+  id          String   @id
+  userId      String
+  createdAt   DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  expiresAt   DateTime
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String   @id // SHA-256 of token
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Consent {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String   // "privacy_notice" | "ai_processing"
+  version   String
+  granted   Boolean
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+}
+
+model Statement {
+  id          String   @id @default(cuid())
+  userId      String
+  bank        String
+  fileName    String
+  periodStart String
+  periodEnd   String
+  rowCount    Int
+  addedCount  Int
+  uploadedAt  DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+}
+
+model Transaction {
+  id              String   @id @default(cuid())
+  userId          String
+  statementId     String
+  date            String   // yyyy-mm-dd
+  amountPaise     BigInt   // signed: negative = debit
+  balancePaise    BigInt?
+  narrationEnc    String   // AES-256-GCM
+  fingerprintHash String   // HMAC blind index for dedupe
+  /// Manual override (wins over rules/notes)
+  overrideDescEnc String?
+  overrideCategory String?
+  /// Cached AI guess for low-confidence lines
+  aiDescEnc       String?
+  aiCategory      String?
+  createdAt       DateTime @default(now())
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  statement       Statement @relation(fields: [statementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, fingerprintHash])
+  @@index([userId, date])
+}
+
+model Rule {
+  id           String   @id @default(cuid())
+  userId       String
+  payeeKeyHash String   // HMAC blind index of payee key (VPA / name)
+  payeeKeyEnc  String
+  payeeLabelEnc String
+  descriptionEnc String
+  category     String
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, payeeKeyHash])
+}
+
+model QuickNote {
+  id          String   @id @default(cuid())
+  userId      String
+  date        String
+  amountPaise BigInt   // positive spend amount
+  noteEnc     String
+  category    String?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model Budget {
+  id          String @id @default(cuid())
+  userId      String
+  category    String
+  amountPaise BigInt
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+}
+
+/// Fixed-window rate limiting (works across instances when backed by Postgres)
+model RateLimit {
+  key       String   @id
+  count     Int
+  windowEnd DateTime
+}

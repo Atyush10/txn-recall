@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Throwaway keys for CI only — production keys live in your secret manager, never here.
+  ENCRYPTION_KEY_V1: ${{ secrets.CI_ENCRYPTION_KEY_V1 || 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=' }}
+  ENCRYPTION_KEY_CURRENT: v1
+  HMAC_KEY: ${{ secrets.CI_HMAC_KEY || 'ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=' }}
+  APP_URL: http://localhost:3012
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  checks:
+    name: Typecheck, lint, unit tests, audit
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: file:./ci.db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && touch .env   # scripts load .env if present; CI config comes from env vars
+      - run: npx prisma generate
+      - name: Postgres schema is in sync with the canonical schema
+        run: npm run db:pg-schema && git diff --exit-code prisma/postgres/schema.prisma
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx vitest run --coverage
+      - name: Dependency audit (all deps)
+        run: npm audit --audit-level=moderate
+      - name: Secret scan (source + client bundle after build)
+        run: node scripts/secret-scan.mjs
+
+  e2e-sqlite:
+    name: End-to-end (SQLite, dev mode incl. email verification)
+    runs-on: ubuntu-latest
+    needs: checks
+    env:
+      DATABASE_URL: file:./ci.db
+      EMAIL_OUTBOX_FILE: /tmp/recall-outbox.jsonl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && mkdir -p tmp && touch .env
+      - run: npx prisma db push
+      - run: npm run dev > dev.log 2>&1 &
+      - run: npx wait-on -t 120000 http://localhost:3012/api/health
+      - run: ./scripts/warmup.sh
+      - run: npm run smoke
+      - if: failure()
+        run: tail -200 dev.log
+
+  e2e-postgres:
+    name: End-to-end + load test (Postgres 16, production build)
+    runs-on: ubuntu-latest
+    needs: checks
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: recall
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/recall
+      SMOKE_MODE: prod
+      RECALL_LOCAL_PROD_TEST: "1"   # allows the production build to boot on localhost without email/TLS config
+      BACKUP_KEY: ${{ secrets.CI_BACKUP_KEY || 'YmFja3VwLWtleS1mb3ItY2ktb25seS0wMTIzNDU2Nzg=' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && mkdir -p tmp && touch .env
+      - name: Apply migrations (same command as production deploys)
+        run: npm run migrate:pg
+      - name: No drift between migrations and schema
+        run: npx prisma migrate diff --from-migrations prisma/postgres/migrations --to-schema-datamodel prisma/postgres/schema.prisma --shadow-database-url "postgresql://postgres:postgres@localhost:5432/postgres" --exit-code
+      - run: npm run build:pg
+      - run: npm start > prod.log 2>&1 &
+      - name: Exposed-file probe
+        run: ./scripts/exposure-probe.sh | tee probe.txt && ! grep -vE " (404|308)$" probe.txt
+      - run: npx wait-on -t 120000 http://localhost:3012/api/health
+      - run: npm run smoke
+      - name: "Load test (PRD: 500-row upload p95 < 2 s)"
+        run: npm run loadtest -- 25 25
+      - name: Backup and verified restore
+        run: |
+          npm run backup -- tmp/ci-backup.bak
+          psql postgresql://postgres:postgres@localhost:5432/postgres -c "CREATE DATABASE restore_test"
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/restore_test npm run migrate:pg
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/restore_test npm run restore -- tmp/ci-backup.bak
+      - if: failure()
+        run: tail -200 prod.log
