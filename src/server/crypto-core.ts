@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, createSecretKey, randomBytes, timingSafeEqual, type KeyObject } from "node:crypto";
 
 /**
  * Field-level encryption: AES-256-GCM with versioned keys and associated data (AAD).
@@ -23,8 +23,10 @@ export interface Aad {
   column: Column;
 }
 
-const keyCache = new Map<string, Buffer>();
-function key(version: string): Buffer {
+// KeyObjects, not Buffers: passing raw bytes makes Node rebuild a key object on every call,
+// which profiling showed was the single biggest CPU cost of an upload (1,000 calls per 500 rows).
+const keyCache = new Map<string, KeyObject>();
+function key(version: string): KeyObject {
   if (!/^v\d{1,3}$/.test(version)) throw new Error("Unknown key version");
   const cached = keyCache.get(version);
   if (cached) return cached;
@@ -32,8 +34,9 @@ function key(version: string): Buffer {
   if (!raw) throw new Error(`Missing ENCRYPTION_KEY_${version.toUpperCase()}`);
   const buf = Buffer.from(raw, "base64");
   if (buf.length !== 32) throw new Error(`ENCRYPTION_KEY_${version.toUpperCase()} must be 32 bytes (base64)`);
-  keyCache.set(version, buf);
-  return buf;
+  const k = createSecretKey(buf);
+  keyCache.set(version, k);
+  return k;
 }
 
 export const currentKeyVersion = () => process.env.ENCRYPTION_KEY_CURRENT || "v1";
@@ -70,10 +73,15 @@ export function decrypt(payload: string, aad: Aad, opts: { allowLegacy?: boolean
 export const isCurrent = (payload: string) => payload.startsWith(`a1.${currentKeyVersion()}.`);
 
 /** Keyed blind index for equality lookups on encrypted values (scoped per user by the caller). */
+let hmacKey: { raw: string; key: KeyObject } | null = null;
 export function blindIndex(value: string): string {
-  const k = process.env.HMAC_KEY;
-  if (!k || Buffer.from(k, "base64").length < 32) throw new Error("HMAC_KEY must be 32 bytes (base64)");
-  return createHmac("sha256", Buffer.from(k, "base64")).update(value).digest("base64url");
+  const raw = process.env.HMAC_KEY ?? "";
+  if (hmacKey?.raw !== raw) {
+    const buf = Buffer.from(raw, "base64");
+    if (buf.length < 32) throw new Error("HMAC_KEY must be 32 bytes (base64)");
+    hmacKey = { raw, key: createSecretKey(buf) };
+  }
+  return createHmac("sha256", hmacKey.key).update(value).digest("base64url");
 }
 
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("base64url");

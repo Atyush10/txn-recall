@@ -219,6 +219,34 @@ export interface MerchantHit {
   matched: string;
 }
 
+/**
+ * Phrase index for O(words) lookup instead of scanning ~400 phrases per transaction (profiling showed the
+ * scan was the top CPU cost when listing transactions). Behaviour is identical to the original scan:
+ * `rank` is the phrase's position in WORD_INDEX (longest first, then list order), and the lowest rank wins.
+ * Phrases containing characters cleanText() removes (e.g. "booking.com") could never match before either.
+ */
+const PHRASES = new Map<string, { mer: Merchant; rank: number }>();
+WORD_INDEX.forEach(({ w, mer }, rank) => {
+  const phrase = w.trim();
+  if (!/^[a-z0-9]+( [a-z0-9]+)*$/.test(phrase) || PHRASES.has(phrase)) return;
+  PHRASES.set(phrase, { mer, rank });
+});
+const MAX_WORDS = Math.max(...[...PHRASES.keys()].map((p) => p.split(" ").length));
+
+function bestPhrase(cleaned: string, accept: (phrase: string) => boolean): { phrase: string; mer: Merchant } | null {
+  const tokens = cleaned.trim().split(" ").filter(Boolean);
+  let best: { phrase: string; mer: Merchant; rank: number } | null = null;
+  for (let i = 0; i < tokens.length; i++) {
+    let phrase = "";
+    for (let n = 0; n < MAX_WORDS && i + n < tokens.length; n++) {
+      phrase = n ? `${phrase} ${tokens[i + n]}` : tokens[i];
+      const hit = PHRASES.get(phrase);
+      if (hit && (!best || hit.rank < best.rank) && accept(phrase)) best = { phrase, mer: hit.mer, rank: hit.rank };
+    }
+  }
+  return best;
+}
+
 export function findMerchant(opts: { vpa?: string; payeeName?: string; narration: string }): MerchantHit | null {
   if (opts.vpa) {
     const local = opts.vpa.split("@")[0].toLowerCase();
@@ -230,19 +258,14 @@ export function findMerchant(opts: { vpa?: string; payeeName?: string; narration
     }
   }
   if (opts.payeeName) {
-    const t = cleanText(opts.payeeName);
-    for (const { w, mer } of WORD_INDEX) {
-      // Short brand words ("ola", "jio", "kfc") must be the whole name, so "OLA SMITH" isn't Ola Cabs
-      if (w.trim().length <= 3 && t.trim() !== w.trim()) continue;
-      if (t.includes(w)) return { merchant: mer, via: "name", matched: opts.payeeName };
-    }
+    const whole = cleanText(opts.payeeName).trim();
+    // Short brand words ("ola", "jio", "kfc") must be the whole name, so "OLA SMITH" isn't Ola Cabs
+    const hit = bestPhrase(whole, (p) => p.length > 3 || p === whole);
+    if (hit) return { merchant: hit.mer, via: "name", matched: opts.payeeName };
   }
-  const t = cleanText(opts.narration);
-  for (const { w, mer } of WORD_INDEX) {
-    if (w.trim().length < 4) continue; // too ambiguous for free-text narration
-    if (t.includes(w)) return { merchant: mer, via: "narration", matched: w.trim() };
-  }
-  return null;
+  // Words under 4 characters are too ambiguous for free-text narration
+  const hit = bestPhrase(cleanText(opts.narration), (p) => p.length >= 4);
+  return hit ? { merchant: hit.mer, via: "narration", matched: hit.phrase } : null;
 }
 
 /** Keyword hints for local businesses whose name appears in the narration. */

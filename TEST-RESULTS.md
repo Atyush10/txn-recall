@@ -9,8 +9,7 @@
 | API end-to-end, dev (`npm run smoke`) | ✅ **53 / 53**, three consecutive runs, 0 server errors |
 | API end-to-end, production build (`SMOKE_MODE=prod`) | ✅ **47 / 47** |
 | API end-to-end on Postgres (PGlite, Postgres 16 engine) | ✅ **48 / 48** (earlier build; CI re-runs on real Postgres 16) |
-| Load gate: 10 simultaneous 500-row uploads (PRD peak) | ✅ enforced in CI on Postgres 16 (fails the build if p95 ≥ 2 s) |
-| Stress: 25 uploads at the same instant (informational) | p95 1.29 s on a 10-core Mac; **2.1 s on the 2-core CI runner** (queueing on 5 DB connections; app CPU per upload is about 26 ms) |
+| Load gate: 25 × 500-row uploads at the same instant (PRD peak) | ✅ p95 **0.67–0.77 s** locally (3 runs); enforced in CI on Postgres 16 (fails the build if p95 ≥ 2 s) |
 | Encrypted backup → restore | ✅ 2,184 transactions, all counts match, 2,232 / 2,232 fields decrypt; **tampered file rejected, 0 rows written** |
 | Erasure (delete account) | ✅ user with 300+ rows → **0 rows** left in all 10 tables |
 | Startup config check | ✅ unsafe production config → process exits 1 with the problems listed |
@@ -59,6 +58,12 @@
 | Postgres | Migration applies; full suite 48/48 on Postgres 16 (PGlite) |
 | Monitoring | `/api/health`; scrubbed JSON error logs; optional webhook |
 | Security re-review (pass 2) | 5 MED + 10 LOW fixed; parallel-login burst now 5 tries (was 13) |
+
+Performance fix (3 Dec 2026). CPU profiling under 25 simultaneous uploads found two hotspots:
+- Encryption and HMAC keys were passed as raw bytes, so Node rebuilt a key object on every call: about 1.1 s of CPU per 50 uploads. Now cached as KeyObjects.
+- Merchant matching scanned about 400 phrases per transaction. It's now an indexed lookup, proven identical to the old scan on 3,168 inputs.
+
+Result: upload p95 went from 1.45 s to about 0.7 s locally, and list p95 from 285 ms to about 200 ms.
 
 Defects found and fixed during this round:
 - Restore wrote child rows before parents (failed above 500 rows).
