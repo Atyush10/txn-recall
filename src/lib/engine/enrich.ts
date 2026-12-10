@@ -87,7 +87,7 @@ export function classify(raw: RawTxn, d: Decoded): Base {
   if (d.rail === "ATM") return { description: "ATM cash withdrawal", category: "Cash", confidence: "high", reason: "ATM withdrawal code in narration", source: "rail", suggestions: [] };
   if (d.rail === "INTEREST" && !debit) return { description: "Interest credited", category: "Income", confidence: "high", reason: "Interest credit code in narration", source: "rail", suggestions: [] };
   if (d.rail === "CHARGES" && debit) return { description: "Bank charges / fees", category: "Fees & Charges", confidence: "high", reason: "Charge/fee code in narration", source: "rail", suggestions: [] };
-  if (d.rail === "SALARY" && !debit) return { description: name ? `Salary — ${name}` : "Salary credited", category: "Income", confidence: "high", reason: "“SAL/SALARY” in narration", source: "rail", suggestions: [] };
+  if (d.rail === "SALARY" && !debit) return { description: name ? `Salary: ${name}` : "Salary credited", category: "Income", confidence: "high", reason: "“SAL/SALARY” in narration", source: "rail", suggestions: [] };
 
   // 2. Known merchant
   const hit = findMerchant({ vpa: d.vpa, payeeName: d.payeeName, narration: raw.narration });
@@ -97,7 +97,7 @@ export function classify(raw: RawTxn, d: Decoded): Base {
     if (!debit) {
       const refund = isRefund(raw.narration) || mer.category !== "Investments";
       return {
-        description: refund && mer.category !== "Investments" ? `Refund / credit — ${mer.name}` : `${mer.name} (credit)`,
+        description: refund && mer.category !== "Investments" ? `Refund or credit: ${mer.name}` : `${mer.name} (credit)`,
         category: mer.category === "Investments" ? "Investments" : "Income",
         confidence: hit.via === "narration" ? "medium" : "high",
         reason: why,
@@ -105,13 +105,17 @@ export function classify(raw: RawTxn, d: Decoded): Base {
         suggestions: [],
       };
     }
-    const desc = d.note && !/payment/i.test(d.note) ? `${mer.name} — ${titleCase(d.note)}` : mer.name;
+    // "Amazon (order)", "BESCOM (electricity bill)": the UPI note, minus a repeat of the merchant's name
+    const note = d.note && !/payment/i.test(d.note)
+      ? d.note.replace(new RegExp(`^(?:\\s*${mer.name.replace(/[^a-z0-9]+/gi, "\\W*")}\\W*)+`, "i"), "").trim().toLowerCase()
+      : "";
+    const desc = note ? `${mer.name} (${note})` : mer.name;
     const strong = hit.via !== "narration" || hit.matched.includes(" ") || hit.matched.length >= 8;
     return { description: desc, category: mer.category, confidence: strong ? "high" : "medium", reason: why, source: "merchant", suggestions: [] };
   }
 
   // 3. Refund / reversal credits
-  if (!debit && isRefund(raw.narration)) return { description: name ? `Refund — ${name}` : "Refund / reversal", category: "Income", confidence: "medium", reason: "Refund/reversal keyword in narration", source: "rail", suggestions: [] };
+  if (!debit && isRefund(raw.narration)) return { description: name ? `Refund: ${name}` : "Refund / reversal", category: "Income", confidence: "medium", reason: "Refund/reversal keyword in narration", source: "rail", suggestions: [] };
 
   // 4. Local business keywords in the payee name ("SHREE GANESH STORES", "ANNAPURNA HOTEL")
   const hint = name ? BUSINESS_HINTS.find((h) => h.re.test(name)) : undefined;
@@ -131,10 +135,10 @@ export function classify(raw: RawTxn, d: Decoded): Base {
   if (qr && debit) {
     const small = Math.abs(raw.amount) <= 200;
     return {
-      description: name && !looksLikePerson(name) ? `${name} (shop)` : name ? `${name} — local shop` : `Local shop (${qr})`,
+      description: name && !looksLikePerson(name) ? `${name} (shop)` : name ? `${name} (local shop)` : `Local shop (${qr})`,
       category: "Uncategorised",
       confidence: "low",
-      reason: `Merchant QR payment via ${qr}${small ? "; small amount — likely tea/snacks, auto or a local purchase" : ""}`,
+      reason: `Merchant QR payment via ${qr}${small ? "; small amount, likely tea or snacks, an auto ride or a local purchase" : ""}`,
       source: "pattern",
       suggestions: amountSuggestions(raw.amount),
     };
@@ -148,7 +152,7 @@ export function classify(raw: RawTxn, d: Decoded): Base {
     const who = name ?? (d.vpa && !isPhoneVpa(d.vpa) ? d.vpa : "a contact");
     const noteHint = d.note ? NOTE_HINTS.find((h) => h.re.test(d.note!)) : undefined;
     if (noteHint && debit)
-      return { description: `${titleCase(d.note!)} — paid to ${who}`, category: noteHint.category, confidence: "medium", reason: `Person-to-person payment; your UPI note “${d.note}” suggests ${noteHint.category}`, source: "p2p", suggestions: [noteHint.category, "Transfers"] };
+      return { description: `${titleCase(d.note!)}: paid to ${who}`, category: noteHint.category, confidence: "medium", reason: `Person-to-person payment; your UPI note “${d.note}” suggests ${noteHint.category}`, source: "p2p", suggestions: [noteHint.category, "Transfers"] };
     return debit
       ? { description: `Paid to ${who}`, category: "Transfers", confidence: "medium", reason: `Person-to-person ${d.rail} transfer${d.note ? `; note “${d.note}”` : ""}`, source: "p2p", suggestions: ["Transfers", "Rent", "Food & Dining", "Personal Care"] }
       : { description: `Received from ${who}`, category: "Transfers", confidence: "medium", reason: `Incoming person-to-person ${d.rail} transfer`, source: "p2p", suggestions: ["Transfers", "Income"] };
@@ -158,8 +162,8 @@ export function classify(raw: RawTxn, d: Decoded): Base {
   if (!debit && name && BUSINESS_WORDS.test(name)) return { description: `Credit from ${name}`, category: "Income", confidence: "medium", reason: "Credit from a registered business", source: "rail", suggestions: ["Income", "Transfers"] };
 
   // 8. Auto-debits (NACH/ACH/SI)
-  if (d.rail === "NACH" && debit) return { description: name ? `Auto-debit — ${name}` : "Auto-debit (mandate)", category: "EMI & Loans", confidence: "medium", reason: "NACH/ACH mandate — usually an EMI, SIP or insurance premium", source: "rail", suggestions: ["EMI & Loans", "Investments", "Insurance", "Bills & Utilities"] };
-  if (d.rail === "BILLPAY" && debit) return { description: name ? `Bill payment — ${name}` : "Bill payment", category: "Bills & Utilities", confidence: "medium", reason: "Bill-pay (BBPS) code in narration", source: "rail", suggestions: [] };
+  if (d.rail === "NACH" && debit) return { description: name ? `Auto-debit: ${name}` : "Auto-debit (mandate)", category: "EMI & Loans", confidence: "medium", reason: "NACH/ACH mandate — usually an EMI, SIP or insurance premium", source: "rail", suggestions: ["EMI & Loans", "Investments", "Insurance", "Bills & Utilities"] };
+  if (d.rail === "BILLPAY" && debit) return { description: name ? `Bill payment: ${name}` : "Bill payment", category: "Bills & Utilities", confidence: "medium", reason: "Bill-pay (BBPS) code in narration", source: "rail", suggestions: [] };
 
   // 9. Fallback
   const desc = (name ?? (d.vpa ? d.vpa : titleCase(raw.narration.replace(/\d{6,}/g, "").replace(/[/\-_]+/g, " ")).slice(0, 48))) || "Unknown transaction";

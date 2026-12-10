@@ -174,7 +174,7 @@ export function memoryJoggers(t: Enriched, all: Enriched[] | JoggerIndex): Jogge
   }
 
   const a = -t.amount;
-  if (t.amount < 0 && a <= 200) out.push({ kind: "pattern", text: "Small payment — often tea/snacks, auto-rickshaw, parking or a quick local buy" });
-  else if (t.amount < 0 && a % 500 === 0 && a >= 500) out.push({ kind: "pattern", text: "Round amount — often a person-to-person payment, rent share, or cash-like transfer" });
+  if (t.amount < 0 && a <= 200) out.push({ kind: "pattern", text: "Small payment: often tea or snacks, an auto-rickshaw, parking or a quick local buy" });
+  else if (t.amount < 0 && a % 500 === 0 && a >= 500) out.push({ kind: "pattern", text: "Round amount: often a person-to-person payment, a rent share or a cash-like transfer" });
   return out;
 }

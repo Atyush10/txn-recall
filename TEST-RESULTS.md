@@ -1,10 +1,10 @@
-# Test results: Recall v1, 2 Dec 2026
+# Test results: Recall v1, 10 Dec 2026 (after the Hallmark redesign)
 
 | Suite | Result |
 |---|---|
 | Type-check (`tsc --noEmit`) | ✅ clean |
-| Lint (eslint 9) | ✅ 0 errors, 0 warnings |
-| Unit tests (`npm test`, vitest 5.1.2) | ✅ **349 passed** + 1 documented known gap (`it.fails`) |
+| Lint (eslint 9) | ✅ 0 errors; 2 warnings (`<img>` for the fog photograph on the landing and the auth panel, intentional: fixed-size assets under a strict CSP) |
+| Unit tests (`npm test`, vitest 5.1.2) | ✅ **351 passed** + 1 documented known gap (`it.fails`) |
 | Coverage | ✅ 99.8% lines · 94% branches · 98% functions |
 | API end-to-end, dev (`npm run smoke`) | ✅ **53 / 53**, three consecutive runs, 0 server errors |
 | API end-to-end, production build (`SMOKE_MODE=prod`) | ✅ **47 / 47** |
@@ -14,11 +14,14 @@
 | Erasure (delete account) | ✅ user with 300+ rows → **0 rows** left in all 10 tables |
 | Startup config check | ✅ unsafe production config → process exits 1 with the problems listed |
 | Secret scan (source + client bundle) | ✅ none found |
-| Exposed-file probe (21 paths incl. traversal) | ✅ all 404 |
+| Exposed-file probe (22 paths incl. traversal) | ✅ all end in 404 (redirects followed; the probe now exits 1 on any other code, so CI fails on an exposure) |
 | `npm audit` (all deps incl. dev) | ✅ **0 vulnerabilities** |
 | Security headers (production) | ✅ 12 headers present, no `X-Powered-By` |
 | Lighthouse accessibility, mobile (8 pages and screens) | ✅ 100, 0 failed audits |
 | Production build | ✅ compiled |
+| Redesign, browser checks (B-12 to B-16) | ✅ all dropdowns centred at 1440 and 375; "September 2026" fits the phone header; fonts, photo and capture load under CSP with 0 console errors |
+| Hallmark `sloplint --render --kept` (6 public pages, one pass) | ✅ before **26 FAIL, 11 REFLEX** → now **0 FAIL in the served pages, 0 REFLEX, 0 WARN**. Kept: links 11/11, fields 14/14, handlers 52/52, figures 6/6, headings 10/12 (2 reworded, on record). The static pass still prints 3 known false FAILs (50, 76 ×2), verified in the served HTML (D-02). Side by side: `.hallmark/compare.html` |
+| Hallmark finish review (fresh context) | Verdict **fix**, 8 findings, all 8 resolved (B-17 to B-23) |
 
 ## Identification on sample statements (no AI)
 

@@ -69,7 +69,7 @@ describe("classify: known merchants", () => {
     expect(c.reason).toContain("swiggy.in@icici");
   });
   it("includes a meaningful UPI note in the description", () => {
-    expect(cls(upi("UBER INDIA", "uber.rides@hdfcbank", "Uber trip"), -200).description).toBe("Uber — Uber Trip");
+    expect(cls(upi("UBER INDIA", "uber.rides@hdfcbank", "Uber trip"), -200).description).toBe("Uber (trip)");
   });
   it("POS DMart narration match is high (multi-word) and Groceries", () => {
     const c = cls("POS 416021XXXXXX1234 DMART AVENUE SUPERMARTS", -3870);
@@ -128,13 +128,13 @@ describe("classify: QR local shops", () => {
     expect(c.reason).toMatch(/Merchant QR/);
   });
   it("small QR payment reason hints at tea/snacks; large one does not", () => {
-    expect(cls(upi("X", "q912345678@ybl"), -40).reason).toMatch(/tea\/snacks/);
-    expect(cls(upi("X", "q912345678@ybl"), -4000).reason).not.toMatch(/tea\/snacks/);
+    expect(cls(upi("X", "q912345678@ybl"), -40).reason).toMatch(/tea or snacks/);
+    expect(cls(upi("X", "q912345678@ybl"), -4000).reason).not.toMatch(/tea or snacks/);
   });
   it("QR with a person-like name is still a low-confidence shop", () => {
     const c = cls(upi("RAJU", "q912345678@ybl"), -30);
     expect(c.confidence).toBe("low");
-    expect(c.description).toBe("Raju — local shop");
+    expect(c.description).toBe("Raju (local shop)");
   });
   it("QR with no name gives a provider-based description", () => {
     expect(cls("UPI-q912345678@ybl-YESB0YBLUPI-434512345678-Payment", -30).description).toBe("Local shop (PhonePe QR)");
