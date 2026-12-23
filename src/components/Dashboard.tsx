@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FEATURE_BUDGETS } from "@/lib/features";
 import { api } from "@/lib/client/api";
 import type { Category, Enriched, QuickNote, Rule } from "@/lib/types";
 import { buildJoggerIndex, monthLabel, monthOf, monthsIn } from "@/lib/engine/insights";
@@ -61,7 +62,7 @@ export function Dashboard({ user: initialUser }: { user: Me }) {
     try {
       const [t, b, r, n, s] = await Promise.all([
         api<{ txns: Enriched[] }>("/api/transactions"),
-        api<{ budgets: AppData["budgets"] }>("/api/budgets"),
+        FEATURE_BUDGETS ? api<{ budgets: AppData["budgets"] }>("/api/budgets") : Promise.resolve({ budgets: {} }),
         api<{ rules: Rule[] }>("/api/rules"),
         api<{ notes: QuickNote[] }>("/api/notes"),
         api<{ statements: StatementRow[] }>("/api/statements"),

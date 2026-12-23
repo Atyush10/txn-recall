@@ -1,10 +1,11 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { FEATURE_BUDGETS } from "@/lib/features";
 import { api } from "@/lib/client/api";
 import { CATEGORIES, NON_SPEND, type Category } from "@/lib/types";
 import type { AppData, Me } from "../Dashboard";
-import { Alert, Button, Card, Field, Input, inr } from "../ui";
+import { Alert, Button, Card, Field, Input, cx, inr } from "../ui";
 
 export function Settings({ user, setUser, data, onChanged }: { user: Me; setUser: (u: Me) => void; data: AppData; onChanged: () => Promise<void> }) {
   const router = useRouter();
@@ -76,8 +77,8 @@ export function Settings({ user, setUser, data, onChanged }: { user: Me; setUser
       <h1 className="max-w-none text-2xl font-medium">Settings</h1>
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card>
+      <div className={cx("grid items-start gap-6", FEATURE_BUDGETS && "lg:grid-cols-2")}>
+        {FEATURE_BUDGETS && <Card>
           <h2 className="max-w-none text-lg font-medium">Monthly budgets</h2>
           <p className="mt-1 text-sm text-muted">Leave blank for no budget. Press Enter or leave the field to save.</p>
           <ul className="mt-4 divide-y divide-line border-t border-line">
@@ -102,7 +103,7 @@ export function Settings({ user, setUser, data, onChanged }: { user: Me; setUser
               </li>
             ))}
           </ul>
-        </Card>
+        </Card>}
 
         <div className="space-y-6">
           <Card>
@@ -137,7 +138,7 @@ export function Settings({ user, setUser, data, onChanged }: { user: Me; setUser
                 {user.aiEnabled && <Button size="sm" variant="secondary" onClick={runAi}>Suggest labels for unknowns now</Button>}
               </>
             ) : (
-              <p className="text-sm text-muted">Not configured on this server.</p>
+              <p className="text-sm text-muted">{user.isDemo ? "Off for sample data. AI is never used on the demo." : "Not configured on this server."}</p>
             )}
           </Card>
 

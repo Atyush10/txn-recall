@@ -136,7 +136,7 @@ export default async function Home() {
         {/* Close: the hero's action again */}
         <section className="close" aria-labelledby="close-head">
           <div className="container close__grid">
-            <h2 id="close-head" className="close__statement">Tracking expenses and budgets takes minutes, not an evening.</h2>
+            <h2 id="close-head" className="close__statement">Knowing where the month went takes minutes, not an evening.</h2>
             <TryDemo />
           </div>
         </section>
