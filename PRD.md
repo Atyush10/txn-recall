@@ -24,7 +24,7 @@ Individuals who review their monthly bank statement can't remember what each tra
 |---|---|---|
 | Is this the right problem? | Yes, but the job is not "categorise transactions". It is **"tell me where my money went, and let me trust the answer, in under 5 minutes."** Categorisation alone is commodity (every bank app does a weak version). | Lead every screen with "% of spend identified" and "what's left to review", not with charts. |
 | What is the sharpest wedge? | The **unidentifiable small UPI payment to a local QR or a person**. Banks and generic trackers fail there; it is 30 to 60 lines a month and the reason people quit. | Optimise the engine, inbox and bulk-tag for ₹<200 local-QR and P2P lines first. Brand dictionary coverage is secondary. |
-| Why would users come back monthly? | (1) Month 2 is visibly faster because learned rules do the work. (2) Quick Capture notes made during the month pay off on upload day. (3) A month-over-month view only exists if they keep uploading. | Show "Reconciled in X min, Y lines auto-identified by your rules" after every upload. Send one statement-day reminder email per month (opt-out). Month-over-month comparison on the insights page. |
+| Why would users come back monthly? | (1) Month 2 is visibly faster because learned rules do the work. (2) Quick Capture notes made during the month pay off on upload day. (3) Patterns across months (recurring payments, changes in spend) only appear if they keep uploading. | Show "Reconciled in X min, Y lines auto-identified by your rules" after every upload. Later, once measurement shows the core loop works: a statement-day reminder email and a month-over-month view (both parked for now, §12). |
 | Biggest threat to retention | Monthly friction of downloading a CSV from net banking, and distrust of uploading bank data to a server. | Per-bank "how to download your CSV" guide in the upload screen. Plain-language privacy page and a visible "what we store / what we never store" panel. |
 | Biggest threat to the wedge | Quick Capture is only useful if it is faster than forgetting. | Quick Capture must be 1 screen, 3 fields, usable from a mobile home-screen shortcut (installable web app). |
 | What are we NOT building? | Anything that moves money, pulls data automatically from banks, or gives financial advice. | See section 12, Out of scope. |
@@ -34,7 +34,7 @@ Individuals who review their monthly bank statement can't remember what each tra
 1. Turn every statement line into a **human-readable description and category**, with a confidence level and the reason.
 2. Reduce manual work to a **short, fast Review inbox**. One tag teaches the system and fixes matching past and future lines.
 3. Capture context **at the moment of payment** cheaply, so recall is not needed later.
-4. Make **budgets and spend insight** usable from the first upload.
+4. Make **spend insight** usable from the first upload. (Budgets are built but parked behind a feature flag to keep the product focused; see §5.5.)
 5. Be **safe to trust with bank data**: per-user isolation, encryption at rest, minimal data, full deletion on request.
 
 ## 4. Personas
@@ -76,18 +76,30 @@ Each inbox item shows hints to help the user remember:
 - **Amount pattern:** "Small payment to a local QR, likely food, snacks or a local purchase".
 - **Suggested categories** as one-tap chips.
 
+**Grouped by payee.** The inbox groups lines by payee: the UPI ID, or the normalised payee name when there is none (the same key rules use). Groups are sorted by total value, highest first, and show count, total and average. One action tags a whole group: for a specific payee it creates a rule, so past and future lines follow; for lines with no stable payee it labels just those lines. A group can be expanded to tag single lines, which never creates a rule. Everything works by keyboard (native buttons, a disclosure with `aria-expanded`, focus returns to the heading after each save, and results are announced).
+
 ### 5.3 Learn once, apply everywhere
 Tagging a line offers **"Apply to all from this payee"**. This creates a rule keyed on the VPA (or normalised payee name if no VPA), which immediately updates matching past lines and applies to future uploads. Manual edits on individual lines always win over rules. Bulk-select tags many lines at once (for example all ₹<100 local-QR payments → "Snacks/Tea"). Rules are listed, editable and deletable on a Rules page.
 
 ### 5.4 Quick Capture (prevention, not cure)
-A 3-second note at payment time: **amount (required), note (required), category (optional)**; date defaults to now. On upload, each note is matched to one debit line by **exact amount and date within ±2 days**. If several lines qualify, the closest date wins; on a tie, the user picks in the inbox. The note becomes the line's description at High confidence. Unmatched notes stay visible for 60 days, then are flagged as "never matched".
+A 3-second note at payment time: **amount (required), note (required), category (optional)**; date defaults to now. On upload, each note is matched to one debit line by **exact amount and date within ±2 days**. Each note matches at most one line, and amounts must match to the paisa. If exactly one line qualifies, the note becomes its description at High confidence. If several qualify, the closest date is suggested at **Medium** and the line stays in Review until the user confirms it; an ambiguous match is never completed automatically. Unmatched notes stay visible for 60 days, then are flagged as "never matched".
 
-### 5.5 Insights, budgets, export
-- Month summary: money in, money out, net, % identified (count and value).
-- Spend by category; monthly budget per category with progress and over-budget alert (in-app).
+### 5.5 Insights, export
+- Month summary: money in, money out, net, and progress as three numbers, each by count and by share of money:
+  - **Auto-done:** High confidence from the engine (merchant, QR pattern, person-to-person, rail), with no manual touch.
+  - **Tagged by you:** High confidence because of your own edit, your rule, or your Quick Capture note.
+  - **Needs review:** everything at Medium or Low, including AI suggestions (capped at Medium).
+  The same definitions are used on Overview, in Review, on each line's status label and in measurement (§5.7).
+- Spend by category. *Monthly budgets per category are built but hidden unless `NEXT_PUBLIC_FEATURE_BUDGETS=true`; off by default.*
 - Top payees; **recurring payments** (same payee, amount within ±10%, in ≥2 consecutive months); **small-payment leakage** (total and count of debits under ₹200).
-- Month-over-month comparison by category.
+- Month-over-month comparison by category and monthly reminder emails: not built, parked with budgets.
 - CSV export of a selected month or range: date, description, category, amount (₹, 2 decimals), direction, confidence, note.
+
+### 5.6 Try with a sample statement
+The landing page's main action. One click creates a throwaway, passwordless demo account holding about 150 fictional transactions for November 2026: salary, rent, an ATM withdrawal, person-to-person payments both ways, small local QR payments, repeat payees and known brands. People are named "… Example" or "… Sample", UPI IDs are visibly invented and account numbers are zeros. The lines go through the **same import and enrichment path as a real upload**; nothing is pre-labelled. Each demo is its own account (fully isolated), creation is rate-limited per IP and globally, the AI fallback can never run, the app shows a "Sample data" banner, and the account and all its rows are deleted 24 h after creation (`npm run purge`, plus a cleanup whenever a new demo starts).
+
+### 5.7 Measurement for user testing
+Per upload (real or sample) Recall records: total lines, auto-done, tagged by you, still in review, and when the Review inbox was first opened and first cleared. It never records amounts, narrations, payee names or notes, and the row has no link to the user, so it holds no personal data (and is listed in the privacy notice). `npm run metrics` prints a summary with demo sessions and real uploads kept apart. Limit: inbox events are attributed to the user's latest upload.
 
 ## 6. User stories and acceptance criteria
 
@@ -107,11 +119,11 @@ A 3-second note at payment time: **amount (required), note (required), category 
 |---|---|---|
 | US1 | I upload my bank CSV and see readable transactions | **Given** a valid HDFC, SBI, ICICI, Axis, Kotak or generic CSV ≤5 MB **when** I upload **then** the format is auto-detected and named ("Detected: HDFC"), every row is either imported or listed as skipped with a reason, and results show in < 2 s for 500 rows (deterministic engine). **Given** a file > 5 MB, > 5,000 rows, or not a CSV **then** it is rejected with a clear message before processing. **Given** unrecognised columns **then** the error lists the headers found and the ones expected. |
 | US1b | Re-uploading doesn't create duplicates | **Given** I've already uploaded November **when** I upload the same file again **then** 0 new lines are added and I see "0 new, 152 already imported". **Given** an overlapping statement (15 Nov to 15 Dec) **then** only lines not already stored are added. **Given** two identical ₹20 payments to the same VPA on the same day **then** both are kept. **Given** I'd tagged a line **when** it reappears in a re-upload **then** my tag and note are unchanged. |
-| US2 | I see a description and category for each line | **Given** the reference sample statements **then** on first upload ≥95% of debit value and ≥65% of debit lines (by count) are High or Medium without AI (the remainder is mostly anonymous ₹20–₹200 QR payments no statement can identify), and after one tag per repeat payee ≥80% by count, and every line shows a "why". Amounts display as ₹ with Indian grouping, computed from paise without rounding drift. |
-| US3 | I review only the uncertain ones | Inbox shows only Medium/Low lines, sorted by date, each with memory joggers and category chips. **When** I tag a line **then** it leaves the inbox and the % identified updates without a full page reload. Inbox is fully usable by keyboard. |
+| US2 | I see a description and category for each line | **Given** the reference sample statements **then** on first upload ≥95% of debit value and ≥65% of debit lines (by count) are High or Medium without AI, and ≥85% of value and ≥60% of lines are Auto-done (§5.5) (the remainder is mostly anonymous ₹20–₹200 QR payments no statement can identify), and after one tag per repeat payee ≥80% by count, and every line shows a "why". Amounts display as ₹ with Indian grouping, computed from paise without rounding drift. |
+| US3 | I review only the uncertain ones | Inbox shows only Medium/Low lines, grouped by payee and sorted by total value, with count, total and average per group, memory joggers and category chips. **When** I tag a group **then** all its lines leave the inbox in one action. **When** I tag a line **then** it leaves the inbox and the three progress numbers update without a full page reload. Manual edits are never overwritten by rules. Inbox is fully usable by keyboard. |
 | US4 | I tag once and similar lines update | **When** I tag with "Apply to all from this payee" **then** all my past lines with that VPA/payee update within 1 s, except ones I edited manually, and the next upload applies the rule. **When** I delete the rule **then** future uploads no longer use it; past lines keep their current values. |
-| US5 | I note a payment when I make it | **Given** a Quick Capture note "₹60, chai with Ravi" on 3 Nov **when** a statement with a ₹60 debit on 4 Nov is uploaded **then** that line's description is "chai with Ravi" at High confidence and the note shows as matched. **Given** the debit is on 6 Nov **then** no match. **Given** two ₹60 debits on 3 and 5 Nov **then** the 3 Nov line matches. A note matches at most one line. |
-| US6 | I see where my money went and how I'm doing against budget | Category breakdown matches the sum of line amounts exactly (paise). Budget progress shows spent / budget and turns to an over-budget state (text + icon, not colour only) above 100%. Recurring payments and small-payment leakage are listed with the lines behind them. Every chart has an accessible table equivalent. |
+| US5 | I note a payment when I make it | **Given** a Quick Capture note "₹60, chai with Ravi" on 3 Nov **when** a statement with a ₹60 debit on 4 Nov is uploaded **then** that line's description is "chai with Ravi" at High confidence and the note shows as matched. **Given** the debit is on 6 Nov **then** no match. **Given** two ₹60 debits on 3 and 5 Nov **then** the 3 Nov line is suggested at Medium and stays in Review until confirmed. **Given** a ₹60.50 debit **then** no match (amounts must be exact). A note matches at most one line. |
+| US6 | I see where my money went | Category breakdown matches the sum of line amounts exactly (paise). *(Parked with the budgets flag: budget progress shows spent / budget and turns to an over-budget state, text + icon, above 100%.)* Recurring payments and small-payment leakage are listed with the lines behind them. Every chart has an accessible table equivalent. |
 | US7 | I take the result elsewhere | **When** I export a month **then** I get a UTF-8 CSV with the columns in §5.5, only my own data, no account numbers, and any cell starting with `=`, `+`, `-`, `@` is escaped against formula injection. |
 | US8 | I choose whether AI helps | AI fallback is **off by default**. **When** I turn it on **then** I see what is sent (narration with account data masked, amount), to whom (Anthropic, outside India), and why, and my consent is recorded with a timestamp and notice version. **Given** AI is on **then** only lines still Low after deterministic steps are sent, results are capped at Medium, and a failure or timeout leaves lines in the inbox without blocking the upload. **When** I turn it off **then** no further calls are made for my data. |
 | US9 | I delete my data or my account | **When** I choose "Delete all my transactions" and confirm **then** transactions, notes, rules and budgets are hard-deleted and the account stays. **When** I choose "Delete my account" and re-enter my password **then** all my rows and sessions are hard-deleted immediately, I'm logged out, I get a confirmation email, and backups age out within 30 days. |
@@ -176,9 +188,11 @@ A 3-second note at payment time: **amount (required), note (required), category 
 | Metric | Target (first 90 days) |
 |---|---|
 | Activation: first statement uploaded within 24 h of sign-up | ≥60% |
-| Auto-identification without AI, first upload (count / value) | ≥65% / ≥95% (measured on samples: 70% / 99%) |
+| Debit lines at High or Medium without AI, first upload (count / value) | ≥65% / ≥95%. Measured on **sample data** (23 Dec 2026): 68% / 98% on each 84-line bank sample, 54% / 95% on the 150-line demo month |
+| Auto-done, first upload (lines / value) | ≥60% / ≥85%. Measured on **sample data**: 61% / 85% on each 84-line bank sample, 49% / 78% on the 150-line demo month. No real-user data yet |
+| Review effort, first upload | Measured on **sample data**: the demo month's 76 review lines fall into 12 payee groups, the largest 36 lines |
 | Auto-identification after month-1 rules (count) | ≥80% |
-| Time to reconcile a month (upload to inbox zero), median | < 5 min in month 1; < 2 min by month 3 |
+| Time to reconcile a month (first inbox open to inbox zero), median | < 5 min in month 1; < 2 min by month 3. Recorded per upload (§5.7); no user-testing data yet |
 | Unknowns remaining after review | < 5% of lines |
 | Month-2 retention (uploads a second month) | ≥50%; month-3 ≥35% |
 | Manual tags per month, month 1 → month 3 | Down >60% |
@@ -196,7 +210,7 @@ A 3-second note at payment time: **amount (required), note (required), category 
 | P2P payments are ambiguous | Default to Transfers at Medium, keep in inbox, learn per person. |
 | Users won't trust a server with bank data | Minimal storage (no account numbers, no raw files), field encryption, visible privacy panel, one-click delete, AI opt-in only. |
 | Encryption key loss or leak | Key in secrets manager, versioned for rotation, access limited to the app runtime; documented rotation and recovery procedure. |
-| Monthly CSV download friction | Per-bank download guides; reminder email; AA integration in v2. |
+| Monthly CSV download friction | Per-bank download guides now; Account Aggregator in v2 (costed in §13.1). Reminder emails are parked. |
 | AI cost or outage | Only Low lines after deterministic steps are sent; per-user daily cap; results cached per VPA; non-blocking failure. |
 
 ## 11. Launch readiness checklist (all must be true to ship v1)
@@ -221,7 +235,7 @@ A 3-second note at payment time: **amount (required), note (required), category 
 **Operations**
 - [ ] Postgres in production with migrations applied by CI; backups running and one restore tested.
 - [ ] Monitoring, error tracking and alerts live and tested.
-- [ ] Transactional email (password reset, deletion confirmation, monthly reminder) working with SPF/DKIM.
+- [ ] Transactional email (sign-up confirmation, password reset, deletion confirmation) working with SPF/DKIM.
 - [x] Load test: 500-row upload p95 < 2 s with 25 uploads at the same instant (CI gate on Postgres 16, 2-core runner; about 0.7 s locally after profiling fixes).
 
 **Accessibility**
@@ -229,7 +243,8 @@ A 3-second note at payment time: **amount (required), note (required), category 
 
 ## 12. Out of scope for v1
 
-- Live bank connections (Account Aggregator / Sahamati) and any automatic statement fetch.
+- Live bank connections (Account Aggregator / Sahamati) and any automatic statement fetch: **v2, costed** (§13.1).
+- Budgets, month-over-month charts and reminder emails (budgets are built and parked behind a flag).
 - PDF or Excel statements; credit card statements.
 - SMS or notification reading, native mobile apps, home-screen widgets (v1 uses an installable web app shortcut).
 - Moving money, payments, bill pay, or any RBI-regulated activity.
@@ -242,7 +257,17 @@ A 3-second note at payment time: **amount (required), note (required), category 
 
 ## 13. Roadmap
 
-- **v1 (this release):** accounts, server-side CSV upload with dedupe, enrichment engine with opt-in AI fallback, Review inbox, rules, Quick Capture, insights and budgets, export, data and account deletion.
-- **v1.1:** 2FA / passkeys, Google sign-in, email verification enforcement, PDF statements for the top 2 banks.
-- **v2:** Account Aggregator consent-based fetch, Android SMS/notification listener for automatic capture, anonymised shared merchant directory (fresh consent).
+- **v1 (this release):** accounts with email confirmation, server-side CSV upload with dedupe, enrichment engine with opt-in AI fallback, grouped Review inbox, rules, Quick Capture, insights, export, data and account deletion, "Try with a sample statement", and user-testing measurement. Budgets built but parked.
+- **v1.1:** 2FA / passkeys, Google sign-in, PDF statements for the top 2 banks.
+- **v2:** Account Aggregator consent-based fetch (costed in §13.1), Android SMS/notification listener for automatic capture, anonymised shared merchant directory (fresh consent).
 - **v3:** multiple accounts and credit cards, receipt photo matching, split-with-friends reconciliation, tax/reimbursement pack.
+
+### 13.1 Account Aggregator: v2, costed
+
+Fetching statements through India's Account Aggregator (AA) network removes the monthly CSV step, but it is not a feature Recall can simply add:
+
+- **Regulation.** Data can only be requested by a Financial Information User (FIU), which must be an entity regulated by RBI, SEBI, IRDAI or PFRDA. Recall is not. The two routes are (a) partnering with a regulated entity that acts as the FIU, with Recall as its technology provider, or (b) becoming a regulated entity, which is out of proportion for this product.
+- **Cost drivers for route (a)**, to be quoted before v2 is committed: the partner's fee or revenue share; per-consent or per-fetch fees from the AA(s); integration and certification work with the partner and the AA; ongoing compliance (security audit, the partner's due diligence, consent-artefact retention and DPDP obligations for a new purpose).
+- **Product changes:** consent journeys per bank account, handling of partial or delayed data, and a fallback to CSV upload when a bank or AA is unavailable.
+
+No quotes have been obtained yet, so this section names the costs rather than estimating them. Go/no-go for v2 depends on CSV friction showing up in measurement (§5.7, month-2 retention) and on a partner quote.
