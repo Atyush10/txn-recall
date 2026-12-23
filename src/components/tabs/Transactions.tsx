@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { CATEGORIES, type Category, type Enriched } from "@/lib/types";
-import { CategoryBadge, ConfidenceLabel, Input, Select, inr } from "../ui";
+import { CategoryBadge, StatusLabel, Input, Select, inr } from "../ui";
 
 export function Transactions({ txns, onEdit }: { txns: Enriched[]; onEdit: (t: Enriched) => void }) {
   const [q, setQ] = useState("");
@@ -46,7 +46,7 @@ export function Transactions({ txns, onEdit }: { txns: Enriched[]; onEdit: (t: E
                 <div className="truncate font-medium">{t.description}</div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <CategoryBadge category={t.category} />
-                  <ConfidenceLabel confidence={t.confidence} />
+                  <StatusLabel txn={t} />
                   {t.userNote && <span className="text-sm text-muted">note</span>}
                 </div>
                 <div className="mt-1 truncate font-mono text-xs text-muted">{t.narration}</div>

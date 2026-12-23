@@ -1,4 +1,5 @@
 import { NON_SPEND, type Category, type Enriched } from "../types";
+import { bucketOf, needsReview, type Bucket } from "./enrich";
 
 export const monthOf = (iso: string) => iso.slice(0, 7);
 
@@ -17,17 +18,22 @@ export interface Summary {
   spend: number;
   net: number;
   count: number;
-  identifiedCount: number;
-  identifiedValuePct: number;
-  identifiedPct: number;
-  toReview: number;
+  /** Auto-done, tagged by you, needs review: count, % of lines and % of money (see bucketOf) */
+  progress: Record<Bucket, BucketStat>;
+}
+
+export interface BucketStat {
+  count: number;
+  pct: number;
+  valuePct: number;
 }
 
 const paise = (r: number) => Math.round(r * 100);
 
 export function summarize(txns: Enriched[]): Summary {
   // Accumulate integer paise to avoid float drift (e.g. 30 × 19.99)
-  let moneyIn = 0, moneyOut = 0, spend = 0, idCount = 0, idValue = 0, total = 0, toReview = 0;
+  let moneyIn = 0, moneyOut = 0, spend = 0, total = 0;
+  const raw: Record<Bucket, { count: number; value: number }> = { auto: { count: 0, value: 0 }, tagged: { count: 0, value: 0 }, review: { count: 0, value: 0 } };
   for (const t of txns) {
     const p = paise(t.amount);
     if (p > 0) moneyIn += p;
@@ -36,22 +42,22 @@ export function summarize(txns: Enriched[]): Summary {
       if (!NON_SPEND.includes(t.category)) spend -= p;
     }
     total += Math.abs(p);
-    if (t.confidence !== "low") {
-      idCount++;
-      idValue += Math.abs(p);
-    }
-    if (t.confidence !== "high") toReview++;
+    const b = raw[bucketOf(t)];
+    b.count++;
+    b.value += Math.abs(p);
   }
+  const stat = ({ count, value }: { count: number; value: number }): BucketStat => ({
+    count,
+    pct: txns.length ? Math.round((count / txns.length) * 100) : 0,
+    valuePct: total ? Math.round((value / total) * 100) : 0,
+  });
   return {
     moneyIn: moneyIn / 100,
     moneyOut: moneyOut / 100,
     spend: spend / 100,
     net: (moneyIn - moneyOut) / 100,
     count: txns.length,
-    identifiedCount: idCount,
-    identifiedPct: txns.length ? Math.round((idCount / txns.length) * 100) : 0,
-    identifiedValuePct: total ? Math.round((idValue / total) * 100) : 0,
-    toReview,
+    progress: { auto: stat(raw.auto), tagged: stat(raw.tagged), review: stat(raw.review) },
   };
 }
 
@@ -124,7 +130,7 @@ export function recurring(all: Enriched[]): Recurring[] {
 
 export function smallLeakage(txns: Enriched[], threshold = 200) {
   const small = txns.filter((t) => t.amount < 0 && -t.amount <= threshold && !NON_SPEND.includes(t.category));
-  return { count: small.length, amount: small.reduce((s, t) => s - t.amount, 0), unidentified: small.filter((t) => t.confidence === "low").length };
+  return { count: small.length, amount: small.reduce((s, t) => s - t.amount, 0), toReview: small.filter(needsReview).length };
 }
 
 export interface Jogger {

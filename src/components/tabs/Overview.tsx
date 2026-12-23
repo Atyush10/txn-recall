@@ -3,6 +3,9 @@ import { useMemo } from "react";
 import type { Category, Enriched } from "@/lib/types";
 import { byCategory, monthLabel, recurring, smallLeakage, summarize, topPayees } from "@/lib/engine/insights";
 import { Button, Card, cx, inr } from "../ui";
+import type { Bucket } from "@/lib/engine/enrich";
+
+const PROGRESS: readonly [Bucket, string][] = [["auto", "Auto-done"], ["tagged", "Tagged by you"], ["review", "Needs review"]];
 
 export function Overview({ txns, all, budgets, month, onGoReview, onGoUpload }: {
   txns: Enriched[];
@@ -42,12 +45,19 @@ export function Overview({ txns, all, budgets, month, onGoReview, onGoUpload }: 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="max-w-none text-2xl font-medium">{monthLabel(month)}</h1>
-          <p className="mt-2 text-sm text-muted">
-            <span className="tabular">{s.count} transactions</span>
-            <span className="block tabular">{s.identifiedPct}% identified automatically ({s.identifiedValuePct}% of money)</span>
-          </p>
+          <p className="mt-2 text-sm text-muted tabular">{s.count} transactions</p>
+          <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+            {PROGRESS.map(([key, label]) => (
+              <div key={key}>
+                <dt className="text-muted">{label}</dt>
+                <dd className={cx("tabular", key === "review" && s.progress.review.count > 0 ? "text-warn" : "text-ink")}>
+                  {s.progress[key].count} <span className="text-muted">({s.progress[key].valuePct}% of money)</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        {s.toReview > 0 && <Button onClick={onGoReview}>Review {s.toReview} transaction{s.toReview === 1 ? "" : "s"}</Button>}
+        {s.progress.review.count > 0 && <Button onClick={onGoReview}>Review {s.progress.review.count} transaction{s.progress.review.count === 1 ? "" : "s"}</Button>}
       </div>
 
       <Card className="p-0">
@@ -111,7 +121,7 @@ export function Overview({ txns, all, budgets, month, onGoReview, onGoUpload }: 
             <p className="mt-1 text-sm text-muted">Payments of ₹200 or less</p>
             <div className="mt-4 text-2xl font-medium tabular">{inr(leak.amount)}</div>
             <p className="mt-1 text-sm text-muted tabular">{leak.count} payments</p>
-            {leak.unidentified > 0 && <p className="text-sm text-warn tabular">{leak.unidentified} still unidentified</p>}
+            {leak.toReview > 0 && <p className="text-sm text-warn tabular">{leak.toReview} still need review</p>}
           </Card>
           <Card>
             <h2 className="max-w-none text-lg font-medium">Recurring payments</h2>

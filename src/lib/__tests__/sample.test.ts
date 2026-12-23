@@ -41,7 +41,15 @@ describe.each(fixtures)("sample fixture: $name", ({ csv, bank, month }) => {
     }
   });
   it("identifies >= 95% of value (non-low confidence)", () => {
-    expect(summarize(enriched).identifiedValuePct).toBeGreaterThanOrEqual(95);
+    const abs = (xs: typeof enriched) => xs.reduce((s, e) => s + Math.abs(e.amount), 0);
+    expect(abs(enriched.filter((e) => e.confidence !== "low")) / abs(enriched)).toBeGreaterThanOrEqual(0.95);
+  });
+  // Auto-done (High from the engine, no tags yet) on a fresh upload, measured 23 Dec 2026: 85% of value, 61% of lines
+  it("auto-completes >= 85% of value and >= 60% of lines before any tagging", () => {
+    const p = summarize(enriched).progress;
+    expect(p.tagged.count).toBe(0);
+    expect(p.auto.valuePct).toBeGreaterThanOrEqual(85);
+    expect(p.auto.pct).toBeGreaterThanOrEqual(60);
   });
   // PRD US2 (revised): first upload must reach >=65% by count; the rest is anonymous small QR payments
   // that only a user tag (one per payee) can resolve — covered by the "after rules" test below.

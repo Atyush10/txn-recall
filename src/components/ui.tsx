@@ -1,6 +1,7 @@
 "use client";
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
-import type { Category, Confidence } from "@/lib/types";
+import type { Category, Enriched } from "@/lib/types";
+import { bucketOf } from "@/lib/engine/enrich";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -132,10 +133,11 @@ export function CategoryBadge({ category }: { category: Category }) {
   );
 }
 
-/** Confidence as a word in its signal colour: periwinkle when done, apricot when it still needs the person. No dot. */
-export function ConfidenceLabel({ confidence }: { confidence: Confidence }) {
-  const label = confidence === "high" ? "Identified" : confidence === "medium" ? "Probably" : "Needs you";
-  return <span className={cx("text-sm", confidence === "high" ? "text-good" : "text-warn")}>{label}</span>;
+/** A line's status in the shared buckets (bucketOf): green when done, amber while it still needs the person. No dot. */
+export function StatusLabel({ txn }: { txn: Enriched }) {
+  const b = bucketOf(txn);
+  const label = b === "auto" ? "Auto-done" : b === "tagged" ? "Tagged by you" : txn.confidence === "medium" ? "Probably" : "Needs you";
+  return <span className={cx("text-sm", b === "review" ? "text-warn" : "text-good")}>{label}</span>;
 }
 
 export const inr = (n: number, opts: { sign?: boolean } = {}) => {

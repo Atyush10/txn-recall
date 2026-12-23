@@ -4,7 +4,7 @@ import { api } from "@/lib/client/api";
 import { CATEGORIES, type Category, type Enriched } from "@/lib/types";
 import { memoryJoggers, type JoggerIndex } from "@/lib/engine/insights";
 import { needsReview } from "@/lib/engine/enrich";
-import { Alert, Button, Card, CategoryBadge, ConfidenceLabel, Input, Select, cx, inr } from "../ui";
+import { Alert, Button, Card, CategoryBadge, StatusLabel, Input, Select, cx, inr } from "../ui";
 
 function Check() {
   return (
@@ -84,7 +84,7 @@ export function Review({ txns, index, onEdit, onChanged, otherMonths }: { txns: 
     return (
       <Card className="px-6 py-16 text-center">
         <h1 className="mx-auto text-xl font-medium">All caught up</h1>
-        <p className="mx-auto mt-2 max-w-md text-sm text-muted">Every transaction this month is identified.{otherMonths > 0 && ` ${otherMonths} still need a look in other months. Switch month at the top.`}</p>
+        <p className="mx-auto mt-2 max-w-md text-sm text-muted">Nothing left to review this month.{otherMonths > 0 && ` ${otherMonths} still need a look in other months. Switch month at the top.`}</p>
       </Card>
     );
   }
@@ -150,7 +150,7 @@ export function Review({ txns, index, onEdit, onChanged, otherMonths }: { txns: 
                       <div className="shrink-0 text-lg font-medium text-ink tabular">{inr(t.amount, { sign: true })}</div>
                     </div>
                     <p className="text-sm text-ink-2">
-                      <ConfidenceLabel confidence={t.confidence} />
+                      <StatusLabel txn={t} />
                       <span className="mx-2 inline-block h-3 w-px translate-y-px bg-line align-baseline" aria-hidden />
                       {t.reason}
                     </p>

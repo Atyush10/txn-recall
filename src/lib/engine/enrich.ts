@@ -242,3 +242,11 @@ export function enrichAll(raws: RawTxn[], ctx: EnrichContext = {}): Enriched[] {
 }
 
 export const needsReview = (t: Enriched) => t.confidence !== "high";
+
+/**
+ * The one definition of progress used everywhere: "review" = anything not High (Medium included);
+ * "tagged" = High because of you (an edit, your rule, or your Quick Capture note); "auto" = High from the engine alone.
+ */
+export type Bucket = "auto" | "tagged" | "review";
+const BY_YOU: readonly Source[] = ["user", "rule", "note"];
+export const bucketOf = (t: Enriched): Bucket => (needsReview(t) ? "review" : BY_YOU.includes(t.source) ? "tagged" : "auto");
