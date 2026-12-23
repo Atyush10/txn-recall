@@ -45,7 +45,6 @@ Sign-up never reveals whether an email is registered: new and existing addresses
 - Without `TRUSTED_PROXY_HOPS` (or Vercel), every visitor shares one rate-limit bucket, so only 5 sample demos per hour can start across the whole site.
 - Inbox timing is attributed to the user's latest upload.
 - No user-testing data yet: every number in this README comes from sample data.
-- The landing page's product screenshot predates the Auto-done / Tagged / Needs review labels.
 - A manual screen-reader pass is still to do (automated accessibility checks pass).
 
 ## Tests
