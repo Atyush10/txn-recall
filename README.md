@@ -17,7 +17,7 @@ npm run dev                    # http://localhost:3012
 
 Sample statements (fictional data) are in `samples/`. Sign up, open **Upload** and drop `samples/sbi-oct-2026.csv` and `samples/hdfc-nov-2026.csv`. Regenerate them with `npm run sample`.
 
-Sign-up requires email confirmation. In development, every email (confirmation and password reset) is printed to the server console and appended to `/tmp/recall-outbox.jsonl` (`EMAIL_OUTBOX_FILE`, deliberately outside the project folder so it doesn't trigger dev rebuilds), so you can open the confirmation link from there. To skip email for a quick local test user, run `npx tsx --env-file=.env scripts/create-test-user.ts you@example.com "a long password"` (only works for @example.com addresses).
+Sign-up never reveals whether an email is registered: new and existing addresses get the same "check your email" response, and a new account can only be used after its single-use, expiring confirmation link is opened (checked in `npm run smoke`). This depends on working email, so production refuses to start without `RESEND_API_KEY` and `EMAIL_FROM`. Sign-up requires email confirmation. In development, every email (confirmation and password reset) is printed to the server console and appended to `/tmp/recall-outbox.jsonl` (`EMAIL_OUTBOX_FILE`, deliberately outside the project folder so it doesn't trigger dev rebuilds), so you can open the confirmation link from there. To skip email for a quick local test user, run `npx tsx --env-file=.env scripts/create-test-user.ts you@example.com "a long password"` (only works for @example.com addresses).
 
 ## Tests
 
