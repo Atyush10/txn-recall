@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { enrichAll } from "../engine/enrich";
-import { summarize } from "../engine/insights";
+import { reviewGroups, summarize } from "../engine/insights";
 import { parseStatement } from "../parse";
-import { sampleHdfcCsv, sampleSbiCsv } from "../sample";
+import { sampleDemoCsv, sampleHdfcCsv, sampleSbiCsv } from "../sample";
 
 const fixtures = [
   { name: "HDFC", csv: sampleHdfcCsv, bank: "HDFC Bank", month: "2026-11" },
@@ -77,5 +77,48 @@ describe.each(fixtures)("sample fixture: $name", ({ csv, bank, month }) => {
     expect(find(/ATW-/)[0]).toMatchObject({ category: "Cash" });
     expect(find(/SWIGGY-swiggy\.in/).every((e) => e.category === "Food & Dining" && e.confidence === "high")).toBe(true);
     expect(find(/LIC OF INDIA/)[0]).toMatchObject({ category: "Insurance" });
+  });
+});
+
+describe("demo sample month (Try with a sample statement)", () => {
+  const parsed = parseStatement(sampleDemoCsv());
+  const enriched = enrichAll(parsed.txns);
+  const narr = parsed.txns.map((t) => t.narration).join("\n");
+
+  it("is about 150 lines of one month, all parsed", () => {
+    expect(parsed.txns).toHaveLength(150);
+    expect(parsed.skipped).toBe(0);
+    expect(new Set(parsed.txns.map((t) => t.date.slice(0, 7)))).toEqual(new Set(["2026-11"]));
+  });
+
+  it("covers the brief: salary, rent, an ATM withdrawal, person-to-person both ways, small QR payments, repeat payees, known brands", () => {
+    expect(enriched.some((t) => t.amount > 100000 && t.category === "Income")).toBe(true);
+    expect(enriched.some((t) => /rent/i.test(t.narration) && t.amount < 0)).toBe(true);
+    expect(parsed.txns.filter((t) => /^ATW-/.test(t.narration)).length).toBeGreaterThanOrEqual(1);
+    expect(enriched.filter((t) => t.source === "p2p").some((t) => t.amount > 0)).toBe(true);
+    expect(enriched.filter((t) => t.source === "p2p").some((t) => t.amount < 0)).toBe(true);
+    expect(enriched.filter((t) => t.amount < 0 && -t.amount <= 60).length).toBeGreaterThanOrEqual(20);
+    expect(enriched.filter((t) => t.source === "merchant").length).toBeGreaterThanOrEqual(40);
+    expect(reviewGroups(enriched.filter((t) => t.confidence !== "high")).some((g) => g.txns.length >= 10)).toBe(true);
+  });
+
+  it("uses no real-looking people, UPI IDs or account numbers", () => {
+    // Every person is "<First> Example" or "<First> Sample"
+    for (const t of enriched.filter((t) => t.source === "p2p" && t.decoded.payeeName)) expect(t.decoded.payeeName).toMatch(/\b(example|sample)\b/i);
+    // Every UPI ID is visibly invented: a sample/example handle or an all-zero merchant number
+    for (const vpa of narr.match(/(?<=-)[\w.]+@[a-z]+/gi) ?? []) expect(vpa).toMatch(/sample|example|^q0{6}\d+@|^paytmqr0+demo|^1?0{8,}\d@|^bharatpe\.0+\d@/i);
+    // Card and account numbers are masked to zeros
+    const masked = narr.match(/\d*X{4,}\d+/g) ?? [];
+    expect(masked.length).toBeGreaterThan(0);
+    for (const m of masked) expect(m).toMatch(/^0*X+0+$/);
+    // No 10-digit phone numbers
+    expect(narr.replace(/-\d{12}-/g, "-")).not.toMatch(/(?<!\d)[6-9]\d{9}(?!\d)/);
+  });
+
+  it("is routed through the real engine: a mix of done and to-review, not pre-labelled", () => {
+    const s = summarize(enriched);
+    expect(s.progress.auto.count).toBeGreaterThan(50);
+    expect(s.progress.review.count).toBeGreaterThan(30);
+    expect(s.progress.tagged.count).toBe(0);
   });
 });

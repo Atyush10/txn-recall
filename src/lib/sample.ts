@@ -80,9 +80,12 @@ const q = (s: string) => (/[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 const money = (n: number) => n.toFixed(2);
 
 export function sampleHdfcCsv(): string {
-  const y = 2026, m = 11;
-  let bal = 85234.5;
-  const rows = lines(m, 42).map(([d, n, a]) => {
+  return toHdfcCsv(lines(11, 42), 2026, 11, 85234.5);
+}
+
+function toHdfcCsv(L: Line[], y: number, m: number, opening: number): string {
+  let bal = opening;
+  const rows = L.map(([d, n, a]) => {
     bal += a;
     return [fmtHdfc(y, m, d), q(n), "0000" + (100000 + d), fmtHdfc(y, m, d), a < 0 ? money(-a) : "", a > 0 ? money(a) : "", money(bal)].join(",");
   });
@@ -113,4 +116,61 @@ export function sampleSbiCsv(): string {
     "Txn Date,Value Date,Description,Ref No./Cheque No.,Debit,Credit,Balance",
     ...rows,
   ].join("\n");
+}
+
+/**
+ * The "Try with a sample statement" month: about 150 lines of an invented life in November 2026.
+ * Every person, UPI ID and account number is made up ("Example"/"Sample" surnames, all-zero QR and phone-free IDs);
+ * brands are real names so the merchant recogniser is exercised, but their UPI IDs are invented ("<brand>.sample@...").
+ */
+export function sampleDemoCsv(): string {
+  const r = rng(2026);
+  const R = () => ref(r);
+  const day = () => 1 + Math.floor(r() * 30);
+  const amt = (lo: number, hi: number) => Math.round(lo + r() * (hi - lo));
+  const L: Line[] = [
+    [1, `NEFT CR-ICIC0000001-EXAMPLE SOFTWARE PVT LTD-SALARY OCT 2026-ICICN${R()}`, 118000],
+    [1, `UPI-KAVYA EXAMPLE-kavya.example@okhdfcbank-HDFC0000001-${R()}-RENT`, -24000],
+    [2, `ACH D- EXAMPLE FINANCE LTD-${R()}`, -5200],
+    [3, `UPI-NETFLIX-netflix.sample@hdfcbank-HDFC0000499-${R()}-Netflix subscription`, -649],
+    [4, `UPI-SPOTIFY INDIA-spotify.sample@icici-ICIC0DC0099-${R()}-Payment`, -139],
+    [5, `UPI-AIRTEL-airtel.sample@axisbank-UTIB0000100-${R()}-Mobile recharge`, -599],
+    [6, `UPI-BESCOM-bescom.sample@hdfcbank-HDFC0000001-${R()}-Electricity bill`, -1860],
+    [7, `NACH-ICICI PRU MF-SIP-${R()}`, -5000],
+    [8, `ATW-000000XXXXXX0000-S1ANBG12-BANGALORE`, -3000],
+    [22, `ATW-000000XXXXXX0000-S1ANBG12-BANGALORE`, -2000],
+    [12, `POS 000000XXXXXX0000 DMART AVENUE SUPERMARTS`, -2640],
+    [15, `UPI-APOLLO PHARMACY-apollo.sample@icici-ICIC0DC0099-${R()}-Medicines`, -480],
+    [18, `UPI-MAKEMYTRIP-makemytrip.sample@icici-ICIC0DC0099-${R()}-Train tickets`, -1890],
+    [20, `UPI-CULTFIT-cultfit.sample@axisbank-UTIB0000100-${R()}-Membership`, -1499],
+    [23, `UPI-Fuel-indianoil.sample@sbi-SBIN0000001-${R()}-Payment`, -1500],
+    [25, `UPI-AMAZON PAY-amazonpay.sample@apl-UTIB0000100-${R()}-Refund`, 799],
+    [28, `DEBIT CARD ANNUAL FEE CHGS INCL GST`, -590],
+    [30, `CREDIT INTEREST CAPITALISED`, 268],
+    [17, `UPI-PVR INOX LTD-pvrinox.sample@icici-ICIC0DC0099-${R()}-Movie tickets`, -620],
+  ];
+  // Known brands, many times a month
+  const brand = (n: number, narration: () => string, lo: number, hi: number) => {
+    for (let i = 0; i < n; i++) L.push([day(), narration(), -amt(lo, hi)]);
+  };
+  brand(14, () => `UPI-SWIGGY-swiggy.sample@icici-ICIC0DC0099-${R()}-Payment`, 180, 560);
+  brand(6, () => `UPI-Zomato Ltd-zomato.sample@paytm-PYTM0123456-${R()}-Zomato order`, 220, 640);
+  brand(8, () => `UPI-BLINKIT-blinkit.sample@hdfcbank-HDFC0000499-${R()}-Payment`, 150, 880);
+  brand(5, () => `UPI-ZEPTO MARKETPLACE PVT LTD-zepto.sample@axisbank-UTIB0000100-${R()}-Payment`, 120, 540);
+  brand(14, () => `UPI-UBER INDIA SYSTEMS PVT-uber.sample@hdfcbank-HDFC0000001-${R()}-Uber trip`, 120, 420);
+  brand(6, () => `UPI-RAPIDO-rapido.sample@icici-ICIC0DC0099-${R()}-Payment`, 45, 140);
+  brand(4, () => `UPI-AMAZON-amazon.sample@apl-UTIB0000100-${R()}-Amazon order`, 399, 2400);
+  // Small local QR payments: the lines nobody can remember
+  brand(36, () => `UPI-q000000101@ybl-YESB0YBLUPI-${R()}-Payment from Ph`, 10, 60);
+  brand(10, () => `UPI-paytmqr000000demo01@paytm-PYTM0123456-${R()}-Sent using Paytm UPI`, 40, 260);
+  brand(8, () => `UPI-gpay-10000000001@okbizaxis-UTIB0000100-${R()}-UPI`, 30, 180);
+  brand(8, () => `UPI-q000000202@ybl-YESB0YBLUPI-${R()}-Payment from Ph`, 20, 120);
+  brand(4, () => `UPI-bharatpe.0000000001@yesbankltd-YESB0YESBNK-${R()}-Pay`, 60, 240);
+  // People: a repeat friend, splits both ways, and the cook paid by name
+  for (const d of [5, 12, 19, 26]) L.push([d, `UPI-ROHAN SAMPLE-rohan.sample@okaxis-UTIB0000100-${R()}-Payment`, -amt(150, 600)]);
+  L.push([9, `UPI-MEERA EXAMPLE-meera.example@oksbi-SBIN0000001-${R()}-Dinner split`, 640]);
+  L.push([16, `IMPS-${R()}-ARJUN SAMPLE-HDFC-XXXXXXX0000-Trip share`, 3500]);
+  L.push([21, `UPI-NISHA EXAMPLE-nisha.example@okicici-ICIC0000001-${R()}-Movie`, -310]);
+  L.push([30, `UPI-LATA SAMPLE-lata.sample@ybl-SBIN0000001-${R()}-Cook salary`, -6000]);
+  return toHdfcCsv(L.sort((a, b) => a[0] - b[0]), 2026, 11, 64210);
 }

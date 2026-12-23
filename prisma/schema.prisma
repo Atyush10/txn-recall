@@ -16,6 +16,8 @@ model User {
   aiEnabled    Boolean  @default(false)
   /// Null until the address is confirmed; unverified accounts can't sign in and are purged after 7 days
   emailVerifiedAt DateTime?
+  /// "Try with a sample statement" accounts: no password, no AI, deleted 24 h after creation
+  isDemo       Boolean  @default(false)
   createdAt    DateTime @default(now())
 
   sessions     Session[]

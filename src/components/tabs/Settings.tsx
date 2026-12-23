@@ -149,6 +149,9 @@ export function Settings({ user, setUser, data, onChanged }: { user: Me; setUser
         </div>
       </div>
 
+      {user.isDemo ? (
+        <p className="text-sm text-muted">This is a sample account with fictional data. It and everything in it are deleted automatically within 24 hours.</p>
+      ) : (
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="max-w-none text-lg font-medium">Change password</h2>
@@ -168,7 +171,8 @@ export function Settings({ user, setUser, data, onChanged }: { user: Me; setUser
           </form>
         </Card>
       </div>
-      <p className="text-sm text-muted">Signed in as {user.email}</p>
+      )}
+      {!user.isDemo && <p className="text-sm text-muted">Signed in as {user.email}</p>}
     </div>
   );
 }

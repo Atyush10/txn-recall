@@ -29,6 +29,9 @@ async function main() {
       prisma.emailVerificationToken.count({ where: { userId } }),
     ]);
     console.log(counts.reduce((a, b) => a + b, 0));
+  } else if (cmd === "age-user") {
+    // Back-dates an account so retention rules (demo 24 h, unverified 7 d) can be tested without waiting
+    await prisma.user.update({ where: { id: process.argv[3] }, data: { createdAt: new Date(Date.now() - Number(process.argv[4]) * 3600_000) } });
   } else throw new Error(`unknown command ${cmd}`);
   await prisma.$disconnect();
 }

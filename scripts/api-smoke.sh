@@ -122,4 +122,20 @@ fi
 check "resend gives a generic response"  "$(req -H 'Content-Type: application/json' -d '{"email":"nobody-x@example.com"}' $B/api/auth/resend)" 200
 reset_limits; for i in 1 2 3 4 5; do req -H 'Content-Type: application/json' -d "$J_WEAK" $B/api/auth/signup >/dev/null; done
 check "spoofed X-Forwarded-For can't bypass signup limit" "$(req -H 'X-Forwarded-For: 203.0.113.99' -H 'Content-Type: application/json' -d "$(body "spoof-$RANDOM@example.com" "$PW" true)" $B/api/auth/signup)" 429
+# Try with a sample statement: an isolated throwaway account, run through the real upload path, never AI
+reset_limits; D="$T/d"; D2="$T/d2"
+check "cross-site demo blocked (CSRF)"   "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://evil.example' $B/api/demo)" 403
+check "start sample demo"               "$(req -c $D -X POST $B/api/demo)" 201
+check "demo holds the 150 sample lines" "$(req -b $D $B/api/transactions; node -pe 'require(process.argv[1]).txns.length' $T/out.json)" "200150"
+check "demo is labelled sample data"    "$(req -b $D $B/api/me; node -pe 'require(process.argv[1]).isDemo' $T/out.json)" "200true"
+DEMO_EMAIL=$(node -pe 'require(process.argv[1]).email' $T/out.json); UID_D=$($TESTDB user-id "$DEMO_EMAIL")
+check "demo sessions are isolated"      "$(req -c $D2 -X POST $B/api/demo >/dev/null; req -b $D2 $B/api/transactions; node -pe 'require(process.argv[1]).txns.length' $T/out.json)" "200150"
+check "demo can't turn on AI"           "$(req -b $D -X PATCH -H 'Content-Type: application/json' -d '{"aiEnabled":true}' $B/api/me)" 403
+check "demo can't run the AI fallback"  "$(req -b $D -X POST $B/api/ai/enrich)" 403
+check "demo account has no usable password" "$(req -H 'Content-Type: application/json' -d "$(printf '{"email":"%s","password":"%s"}' "$DEMO_EMAIL" 'a-guess-at-the-demo-password')" $B/api/auth/login)" 401
+for i in 1 2 3; do req -X POST $B/api/demo >/dev/null; done
+check "demo creation is rate-limited"   "$(req -X POST $B/api/demo)" 429
+$TESTDB age-user "$UID_D" 25; npm run -s purge >/dev/null
+check "demo data deleted after 24 h"    "$($TESTDB rows-for-user "$UID_D")" 0
+reset_limits
 echo; echo "$pass passed, $fail failed"; rm -rf "$T"; [ $fail -eq 0 ]

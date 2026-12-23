@@ -73,6 +73,9 @@ h1, h2 { overflow-wrap: break-word; min-width: 0; }
 .btn:hover { background: var(--color-light-hi); }
 .btn:active { transform: translateY(1px); }
 .btn--sm { min-height: 44px; padding: 0 var(--space-md); }
+button.btn { cursor: pointer; }
+.btn[aria-busy="true"] { opacity: 0.7; cursor: progress; }
+.demo-error { flex-basis: 100%; margin: 0; color: var(--color-bad); font-size: 0.875rem; }
 .btn--ghost { background: transparent; color: var(--color-day-ink); border-color: color-mix(in oklab, var(--color-day-ink) 45%, transparent); }
 .btn--ghost:hover { background: color-mix(in oklab, var(--color-light) 10%, transparent); }
 .link-quiet { color: var(--color-day-ink); text-decoration: none; white-space: nowrap; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-pill); transition: background-color var(--dur-short) var(--ease-out); }

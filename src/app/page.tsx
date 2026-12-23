@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TryDemo } from "@/components/TryDemo";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/server/session";
 import { Mark } from "@/components/ui";
@@ -51,8 +52,8 @@ export default async function Home() {
             <h1>Know what every transaction was for.</h1>
             <p className="lead">Even 30 days later: Recall turns cryptic UPI lines into plain descriptions.</p>
             <div className="hero__actions">
-              <Link href="/signup" className="btn">Reconcile my statement</Link>
-              <Link href="/privacy" className="btn btn--ghost">How we protect your data</Link>
+              <TryDemo />
+              <Link href="/signup" className="btn btn--ghost">Use my own statement</Link>
             </div>
           </div>
           <div className="hero__product glass">
@@ -136,7 +137,7 @@ export default async function Home() {
         <section className="close" aria-labelledby="close-head">
           <div className="container close__grid">
             <h2 id="close-head" className="close__statement">Tracking expenses and budgets takes minutes, not an evening.</h2>
-            <Link href="/signup" className="btn">Reconcile my statement</Link>
+            <TryDemo />
           </div>
         </section>
       </main>

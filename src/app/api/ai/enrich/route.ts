@@ -6,6 +6,7 @@ import { loadEnriched } from "@/server/repo";
 
 /** Runs the opt-in AI fallback over lines the rules engine left at Low confidence. */
 export const POST = userRoute(async (_req, user) => {
+  if (user.isDemo) throw new HttpError(403, "AI suggestions are off for sample data");
   if (!aiConfigured()) throw new HttpError(400, "AI suggestions aren't available on this server");
   if (!user.aiEnabled) throw new HttpError(403, "Turn on AI suggestions in Settings first");
   await limit(`ai:${user.id}`, 10, 3600);

@@ -19,6 +19,7 @@ export interface Me {
   email: string;
   name: string | null;
   aiEnabled: boolean;
+  isDemo: boolean;
   aiAvailable: boolean;
 }
 
@@ -149,6 +150,9 @@ export function Dashboard({ user: initialUser }: { user: Me }) {
       </header>
 
       <main ref={mainRef} id="main" tabIndex={-1} className="mx-auto max-w-6xl scroll-mt-24 px-4 py-6 focus:outline-none sm:px-6 sm:py-10">
+        {user.isDemo && (
+          <div className="mb-6"><Alert kind="info"><b className="font-medium">Sample data.</b> A made-up month so you can try Recall without signing up; it is deleted within 24 hours. <a href="/signup" className="underline underline-offset-2">Use my own statement</a></Alert></div>
+        )}
         {error && <Alert kind="error">{error}</Alert>}
         {!data && !error && (
           <div aria-busy="true" className="space-y-6">
