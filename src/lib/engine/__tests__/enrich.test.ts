@@ -380,6 +380,12 @@ describe("enrichAll: precedence", () => {
     });
     expect(e).toMatchObject({ description: "Manual", category: "Health", source: "user", confidence: "high", reason: "Set by you" });
   });
+  it("tagging a payee's group (a rule) never overwrites a manual edit on one of its lines", () => {
+    const qr2 = raw(upi("X", "q912345678@ybl", "Payment", "YESB0YBLUPI"), -80, "2026-11-06", "tx3");
+    const [a, b] = enrichAll([qr, qr2], { rules: [qrRule], overrides: ov({ tx2: { description: "Medicine", category: "Health" } }) });
+    expect([a.description, a.category, a.source]).toEqual(["Medicine", "Health", "user"]);
+    expect([b.description, b.category, b.source]).toEqual(["Raju Tea", "Food & Dining", "rule"]);
+  });
   it("override only affects its own transaction id", () => {
     const out = enrichAll([swiggy, qr], { overrides: ov({ tx1: { description: "Manual", category: "Health" } }) });
     expect(out[1].source).not.toBe("user");

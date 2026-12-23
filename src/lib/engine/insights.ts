@@ -184,3 +184,25 @@ export function memoryJoggers(t: Enriched, all: Enriched[] | JoggerIndex): Jogge
   else if (t.amount < 0 && a % 500 === 0 && a >= 500) out.push({ kind: "pattern", text: "Round amount: often a person-to-person payment, a rent share or a cash-like transfer" });
   return out;
 }
+
+export interface ReviewGroup {
+  /** The payee key rules use: the UPI ID, else the normalised payee name, else the cleaned narration */
+  key: string;
+  label: string;
+  txns: Enriched[];
+  /** Signed sum of the group's lines, and the per-line average */
+  total: number;
+  average: number;
+}
+
+/** Review lines grouped by payee, biggest money first (then most lines), so one decision clears the most. */
+export function reviewGroups(queue: Enriched[]): ReviewGroup[] {
+  const m = new Map<string, Enriched[]>();
+  for (const t of queue) m.set(t.payeeKey, [...(m.get(t.payeeKey) ?? []), t]);
+  return [...m.entries()]
+    .map(([key, txns]) => {
+      const total = txns.reduce((s, t) => s + paise(t.amount), 0) / 100;
+      return { key, label: txns[0].payeeLabel, txns: [...txns].sort((a, b) => a.date.localeCompare(b.date)), total, average: Math.round((total / txns.length) * 100) / 100 };
+    })
+    .sort((a, b) => Math.abs(b.total) - Math.abs(a.total) || b.txns.length - a.txns.length || a.label.localeCompare(b.label));
+}

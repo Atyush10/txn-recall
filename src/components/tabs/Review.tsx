@@ -2,8 +2,8 @@
 import { useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { CATEGORIES, type Category, type Enriched } from "@/lib/types";
-import { memoryJoggers, type JoggerIndex } from "@/lib/engine/insights";
-import { needsReview } from "@/lib/engine/enrich";
+import { memoryJoggers, reviewGroups, type JoggerIndex, type ReviewGroup } from "@/lib/engine/insights";
+import { needsReview, ruleableKey } from "@/lib/engine/enrich";
 import { Alert, Button, Card, CategoryBadge, StatusLabel, Input, Select, cx, inr } from "../ui";
 
 function Check() {
@@ -23,62 +23,71 @@ const QUICK_LABEL: Partial<Record<Category, string>> = {
   Health: "Local medical",
 };
 
+const DEFAULT_CHOICES: Category[] = ["Food & Dining", "Groceries", "Transport", "Shopping"];
+const label = (t: Enriched, category: Category, description = t.description) => (/^Local shop \(.*\)$/.test(description) && QUICK_LABEL[category] ? QUICK_LABEL[category]! : description);
+
 export function Review({ txns, index, onEdit, onChanged, otherMonths }: { txns: Enriched[]; all: Enriched[]; index: JoggerIndex; onEdit: (t: Enriched) => void; onChanged: () => Promise<void>; otherMonths: number }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const queue = useMemo(() => txns.filter(needsReview).sort((a, b) => a.confidence.localeCompare(b.confidence) || a.amount - b.amount), [txns]);
+  const queue = useMemo(() => txns.filter(needsReview), [txns]);
+  const groups = useMemo(() => reviewGroups(queue), [queue]);
+  const [open, setOpen] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [bulkDesc, setBulkDesc] = useState("");
   const [bulkCat, setBulkCat] = useState<Category>("Food & Dining");
 
-  // Group repeated payees so one decision can label many lines
-  const repeats = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const t of queue) m.set(t.payeeKey, (m.get(t.payeeKey) ?? 0) + 1);
-    return m;
-  }, [queue]);
-
-  async function quick(t: Enriched, category: Category, description = t.description) {
-    setBusyId(t.id);
+  async function run(busyKey: string, work: () => Promise<string>) {
+    setBusy(busyKey);
     setMsg(null);
     try {
-      const applyToPayee = (repeats.get(t.payeeKey) ?? 1) > 1 || t.source === "p2p";
-      await api(`/api/transactions/${encodeURIComponent(t.id)}`, {
-        method: "PATCH",
-        json: { description: /^Local shop \(.*\)$/.test(description) && QUICK_LABEL[category] ? QUICK_LABEL[category]! : description, category, applyToPayee },
-      });
+      const text = await work();
       await onChanged();
       headingRef.current?.focus();
-      setMsg({ kind: "success", text: applyToPayee ? `Saved. ${repeats.get(t.payeeKey) ?? 1} payment(s) to this payee updated, and future ones will be too.` : "Saved." });
+      setMsg({ kind: "success", text });
     } catch (e) {
       setMsg({ kind: "error", text: e instanceof Error ? e.message : "Couldn't save" });
     } finally {
-      setBusyId(null);
+      setBusy(null);
     }
   }
+
+  /** One line. In a group it's just that line; a lone person payment still becomes a rule, as before. */
+  const tagLine = (t: Enriched, category: Category, applyToPayee: boolean) =>
+    run(t.id, async () => {
+      await api(`/api/transactions/${encodeURIComponent(t.id)}`, { method: "PATCH", json: { description: label(t, category), category, applyToPayee } });
+      return applyToPayee ? "Saved. Future payments to this payee will be labelled the same way." : "Saved.";
+    });
+
+  /** Whole group: a rule when the payee is specific (covers past and future lines), else a one-off label on each line. */
+  const tagGroup = (g: ReviewGroup, category: Category) =>
+    run(g.key, async () => {
+      const t = g.txns[0];
+      if (ruleableKey(g.key)) {
+        await api(`/api/transactions/${encodeURIComponent(t.id)}`, { method: "PATCH", json: { description: label(t, category), category, applyToPayee: true } });
+        return `Saved. ${g.txns.length} payments to ${g.label} updated, and future ones will be too.`;
+      }
+      const r = await api<{ updated: number }>("/api/transactions/bulk", { method: "POST", json: { ids: g.txns.map((x) => x.id), description: label(t, category), category } });
+      return `Labelled ${r.updated} transactions.`;
+    });
 
   async function bulk() {
     if (!selected.size || !bulkDesc.trim()) return;
-    setMsg(null);
-    try {
+    await run("bulk", async () => {
       const r = await api<{ updated: number }>("/api/transactions/bulk", { method: "POST", json: { ids: [...selected], description: bulkDesc.trim(), category: bulkCat } });
       setSelected(new Set());
       setBulkDesc("");
-      await onChanged();
-      headingRef.current?.focus();
-      setMsg({ kind: "success", text: `Labelled ${r.updated} transactions.` });
-    } catch (e) {
-      setMsg({ kind: "error", text: e instanceof Error ? e.message : "Couldn't save" });
-    }
+      return `Labelled ${r.updated} transactions.`;
+    });
   }
 
-  const toggle = (id: string) => setSelected((s) => {
-    const n = new Set(s);
-    if (n.has(id)) n.delete(id);
-    else n.add(id);
-    return n;
-  });
+  const flip = (set: (f: (s: Set<string>) => Set<string>) => void, id: string) =>
+    set((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   if (!queue.length) {
     return (
@@ -91,11 +100,66 @@ export function Review({ txns, index, onEdit, onChanged, otherMonths }: { txns: 
 
   const smallUnknown = queue.filter((t) => t.confidence === "low" && t.amount < 0 && -t.amount <= 200);
 
+  function choices(t: Enriched, busyKey: string, onPick: (c: Category) => void, what: string) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        {t.confidence === "medium" && (
+          <Button size="sm" onClick={() => onPick(t.category)} disabled={busy === busyKey} aria-busy={busy === busyKey || undefined} aria-label={`Looks right: ${what} as ${t.category}`}><Check />Looks right</Button>
+        )}
+        {(t.suggestions.length ? t.suggestions : DEFAULT_CHOICES)
+          .filter((c) => !(t.confidence === "medium" && c === t.category))
+          .map((c) => (
+            <Button key={c} size="sm" variant="secondary" onClick={() => onPick(c)} disabled={busy === busyKey} aria-label={`${c}: mark ${what}`}>
+              {c}
+            </Button>
+          ))}
+        <Button size="sm" variant="ghost" onClick={() => onEdit(t)} aria-haspopup="dialog" aria-label={`Edit… ${what}`}>Edit…</Button>
+      </div>
+    );
+  }
+
+  function line(t: Enriched, inGroup: boolean) {
+    const joggers = memoryJoggers(t, index);
+    const weekday = joggers.find((j) => j.kind === "weekday")?.text;
+    return (
+      <Card className={cx("p-4 sm:p-6", selected.has(t.id) && "outline-2 -outline-offset-1 outline-brand")}>
+        <div className="flex gap-3">
+          <label className="-m-3 grid h-11 w-11 shrink-0 cursor-pointer place-items-center"><input type="checkbox" name="select" value={t.id} aria-label={`Select ${t.description} on ${t.date}`} checked={selected.has(t.id)} onChange={() => flip(setSelected, t.id)} className="h-5 w-5 accent-[var(--color-accent)]" /></label>
+          <div className="min-w-0 flex-1 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-base font-medium break-words">{t.description}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                  <span className="tabular">{weekday ?? t.date}</span>
+                  <CategoryBadge category={t.category} />
+                </div>
+              </div>
+              <div className="shrink-0 text-lg font-medium text-ink tabular">{inr(t.amount, { sign: true })}</div>
+            </div>
+            <p className="text-sm text-ink-2">
+              <StatusLabel txn={t} />
+              <span className="mx-2 inline-block h-3 w-px translate-y-px bg-line align-baseline" aria-hidden />
+              {t.reason}
+            </p>
+            {joggers.some((j) => j.kind !== "weekday") && (
+              <ul className="space-y-1 border-l border-line pl-3 text-sm text-muted">
+                {joggers.filter((j) => j.kind !== "weekday").map((j, i) => <li key={i}>{j.text}</li>)}
+              </ul>
+            )}
+            {choices(t, t.id, (c) => tagLine(t, c, !inGroup && t.source === "p2p"), `${t.description}, ${inr(t.amount)} on ${t.date}`)}
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 ref={headingRef} tabIndex={-1} className="max-w-none text-2xl font-medium focus:outline-none">Review</h1>
-        <p className="mt-2 text-sm text-muted">{queue.length} {queue.length === 1 ? "transaction needs" : "transactions need"} a quick look this month{otherMonths > 0 && `, and ${otherMonths} in other months (switch month at the top)`}. Tap a category to confirm. Payees you pay often are remembered.</p>
+        <p className="mt-2 text-sm text-muted">
+          {queue.length} {queue.length === 1 ? "transaction needs" : "transactions need"} a quick look this month, grouped into {groups.length} {groups.length === 1 ? "payee" : "payees"}, biggest first{otherMonths > 0 && `, and ${otherMonths} in other months (switch month at the top)`}. Tag a payee once and all its lines follow.
+        </p>
       </div>
       <div aria-live="polite" role="status">{msg?.kind === "success" && <Alert kind="success">{msg.text}</Alert>}</div>
       {msg?.kind === "error" && <Alert kind="error">{msg.text}</Alert>}
@@ -128,53 +192,44 @@ export function Review({ txns, index, onEdit, onChanged, otherMonths }: { txns: 
       </div>
 
       <ul className="space-y-4">
-        {queue.map((t) => {
-          const joggers = memoryJoggers(t, index);
-          const weekday = joggers.find((j) => j.kind === "weekday")?.text;
-          const n = repeats.get(t.payeeKey) ?? 1;
+        {groups.map((g) => {
+          if (g.txns.length === 1) return <li key={g.key}>{line(g.txns[0], false)}</li>;
+          const t = g.txns[0];
+          const isOpen = open.has(g.key);
+          const listId = `group-${g.key.replace(/[^\w-]/g, "_")}`;
           return (
-            <li key={t.id}>
-              <Card className={cx("p-4 sm:p-6", selected.has(t.id) && "outline-2 -outline-offset-1 outline-brand")}>
-                <div className="flex gap-3">
-                  <label className="-m-3 grid h-11 w-11 shrink-0 cursor-pointer place-items-center"><input type="checkbox" name="select" value={t.id} aria-label={`Select ${t.description} on ${t.date}`} checked={selected.has(t.id)} onChange={() => toggle(t.id)} className="h-5 w-5 accent-[var(--color-accent)]" /></label>
-                  <div className="min-w-0 flex-1 space-y-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="text-base font-medium break-words">{t.description}</div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                          <span className="tabular">{weekday ?? t.date}</span>
-                          <CategoryBadge category={t.category} />
-                          {n > 1 && <span className="tabular">{n}× this month</span>}
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-lg font-medium text-ink tabular">{inr(t.amount, { sign: true })}</div>
+            <li key={g.key}>
+              <Card className="p-4 sm:p-6">
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h2 className="max-w-none text-base font-medium break-words [font-family:var(--font-body)] tracking-normal">{t.description}</h2>
+                      <p className="mt-1 text-sm text-muted break-all">{g.label}</p>
+                      <p className="text-sm text-muted tabular">
+                        {g.txns.length} payments, average {inr(g.average)}
+                      </p>
                     </div>
-                    <p className="text-sm text-ink-2">
-                      <StatusLabel txn={t} />
-                      <span className="mx-2 inline-block h-3 w-px translate-y-px bg-line align-baseline" aria-hidden />
-                      {t.reason}
-                    </p>
-                    {joggers.some((j) => j.kind !== "weekday") && (
-                      <ul className="space-y-1 border-l border-line pl-3 text-sm text-muted">
-                        {joggers.filter((j) => j.kind !== "weekday").map((j, i) => <li key={i}>{j.text}</li>)}
-                      </ul>
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      {t.confidence === "medium" && (
-                        <Button size="sm" onClick={() => quick(t, t.category)} disabled={busyId === t.id} aria-busy={busyId === t.id || undefined} aria-label={`Looks right: ${t.description} as ${t.category}`}><Check />Looks right</Button>
-                      )}
-                      {(t.suggestions.length ? t.suggestions : (["Food & Dining", "Groceries", "Transport", "Shopping"] as Category[]))
-                        .filter((c) => !(t.confidence === "medium" && c === t.category))
-                        .map((c) => (
-                          <Button key={c} size="sm" variant="secondary" onClick={() => quick(t, c)} disabled={busyId === t.id} aria-label={`${c}: mark ${t.description}, ${inr(t.amount)} on ${t.date}`}>
-                            {c}
-                          </Button>
-                        ))}
-                      <Button size="sm" variant="ghost" onClick={() => onEdit(t)} aria-haspopup="dialog" aria-label={`Edit… ${t.description}, ${inr(t.amount)} on ${t.date}`}>Edit…</Button>
+                    <div className="shrink-0 text-right">
+                      <div className="text-lg font-medium text-ink tabular">{inr(g.total, { sign: true })}</div>
+                      <div className="text-sm text-muted">total</div>
                     </div>
                   </div>
+                  <p className="text-sm text-ink-2">
+                    <StatusLabel txn={t} />
+                    <span className="mx-2 inline-block h-3 w-px translate-y-px bg-line align-baseline" aria-hidden />
+                    {t.reason}
+                  </p>
+                  {choices(t, g.key, (c) => tagGroup(g, c), `all ${g.txns.length} payments to ${g.label}`)}
+                  <Button size="sm" variant="ghost" aria-expanded={isOpen} aria-controls={listId} onClick={() => flip(setOpen, g.key)}>
+                    {isOpen ? "Hide the lines" : `Show the ${g.txns.length} lines`}
+                  </Button>
                 </div>
               </Card>
+              {isOpen && (
+                <ul id={listId} className="mt-2 space-y-2 border-l border-line pl-4" aria-label={`Payments to ${g.label}`}>
+                  {g.txns.map((x) => <li key={x.id}>{line(x, true)}</li>)}
+                </ul>
+              )}
             </li>
           );
         })}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Category, Confidence, Enriched } from "../../types";
-import { byCategory, memoryJoggers, monthLabel, monthOf, monthsIn, recurring, smallLeakage, summarize, topPayees } from "../insights";
+import { byCategory, memoryJoggers, monthLabel, monthOf, monthsIn, recurring, reviewGroups, smallLeakage, summarize, topPayees } from "../insights";
 
 let n = 0;
 function tx(over: Partial<Enriched> & { amount: number; date?: string }): Enriched {
@@ -241,4 +241,27 @@ describe("memoryJoggers", () => {
     expect(memoryJoggers(tx({ amount: 500 }), []).some((x) => x.kind === "pattern")).toBe(false);
     expect(memoryJoggers(tx({ amount: 60 }), []).some((x) => x.kind === "pattern")).toBe(false);
   });
+});
+
+describe("reviewGroups", () => {
+  const g = reviewGroups([
+    tx({ amount: -60, payeeKey: "out|vpa:tea@ybl", date: "2026-11-09" }),
+    tx({ amount: -40, payeeKey: "out|vpa:tea@ybl", date: "2026-11-02" }),
+    tx({ amount: -500, payeeKey: "out|name:ravi" }),
+    tx({ amount: -30, payeeKey: "out|vpa:tea@ybl", date: "2026-11-05" }),
+    tx({ amount: -10, payeeKey: "out|nar:misc" }),
+  ]);
+  it("one group per payee key, sorted by total value, highest first", () => {
+    expect(g.map((x) => x.key)).toEqual(["out|name:ravi", "out|vpa:tea@ybl", "out|nar:misc"]);
+  });
+  it("count, total and average per group; lines in date order", () => {
+    const tea = g[1];
+    expect([tea.txns.length, tea.total, tea.average]).toEqual([3, -130, -43.33]);
+    expect(tea.txns.map((t) => t.date)).toEqual(["2026-11-02", "2026-11-05", "2026-11-09"]);
+  });
+  it("ties on value go to the group with more lines", () => {
+    const t = reviewGroups([tx({ amount: -100, payeeKey: "a" }), tx({ amount: -50, payeeKey: "b" }), tx({ amount: -50, payeeKey: "b" })]);
+    expect(t.map((x) => x.key)).toEqual(["b", "a"]);
+  });
+  it("empty", () => expect(reviewGroups([])).toEqual([]));
 });
