@@ -11,6 +11,7 @@
     "db:push": "prisma db push",
     "sample": "tsx scripts/write-samples.ts",
     "purge": "tsx --env-file=.env scripts/purge.ts",
+    "metrics": "tsx --env-file=.env scripts/metrics.ts",
     "smoke": "./scripts/api-smoke.sh",
     "reencrypt": "tsx --env-file=.env scripts/reencrypt.ts",
     "backup": "tsx --env-file=.env scripts/backup.ts",

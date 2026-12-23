@@ -79,9 +79,28 @@ Three layers. Each case shows the PRD story it covers and where it's automated.
 | B-03 | Overview (Nov) | ₹ totals in Indian format; category bars; leakage ₹2,053 / 27 payments; recurring list shows only subscriptions and bills |
 | B-04 | Review: tap a category on a repeated QR payee | "N payments updated"; focus moves to the heading; badge count drops (across months) |
 | B-05 | Transactions: click a row | Edit dialog shows narration and joggers; Escape or backdrop closes it and focus returns |
-| B-06 | Capture: add a note | Listed; "✓ matched" once a statement line matches |
+| B-06 | Capture: add a note | Listed as "waiting" (apricot); "matched" (periwinkle) once a statement line matches |
 | B-07 | Settings: budget, rule removal, export, change password, delete account | Each works; destructive actions need confirmation |
 | B-08 | 390 px wide (phone) | No horizontal page scroll; tabs scroll; buttons at least 36 px |
 | B-09 | Console | No errors or warnings |
 | B-10 | Production build, strict CSP | App loads and is interactive (React hydrates); 0 CSP violations |
 | B-11 | Lighthouse accessibility (mobile): `/`, `/login`, `/signup`, `/terms`, `/contact`, Overview, Review, Settings | 100, with 0 failed audits |
+| B-12 | Every dropdown (month, Transactions filter, Review bulk category, Capture category, edit dialog) at 1440 and 375 px | Own chevron, vertically centred, 16 px from the right edge (12 px on the phone month pill); no native arrow; label never clipped |
+| B-13 | 375 px header with the longest month ("September 2026") | Logo, month pill and Sign out fit on one row; month text not clipped; no horizontal scroll |
+| B-14 | Edit dialog with a long payee name | Name wraps only where it would overflow, never mid-word on a normal name |
+| B-15 | Landing, production build | Wix Madefor fonts load; hero photo and product capture load; photo credit in the colophon; 0 console errors under CSP |
+| B-16 | Landing protection section below 60rem | Heading and list stack to one column; no horizontal scroll |
+| B-17 | Landing at 375 px | Hero shows the phone crop of the Transactions list (`transactions-phone.png`); plain answers and raw UPI lines readable |
+| B-18 | Landing "How we protect your data" | Each of the four sentences said once at title size; heading in the left column beside the list |
+| B-19 | Landing "Upload, decode, confirm." | Lead sits under the heading; the third column carries "Tag one payment…" at title size |
+| B-20 | `/login`, `/signup` at 1440 | Left half is the fog photograph with the promise and the photo credit on it; plain below 1024 px |
+| B-21 | Review tab with items in other months | Badge = all months; the line says "N … this month, and M in other months" and N + M = badge |
+| B-22 | Overview with no budgets | No "Grey line = budget" legend; the categories card ends at its content |
+| B-23 | Capture tab | Opens with a page-level "Quick Capture" heading like the other tabs; the edit dialog shows the date once (weekday line) |
+
+## Design gates (Hallmark `sloplint --render`)
+
+| ID | Target | Expect |
+|---|---|---|
+| D-01 | `/`, `/login`, `/signup`, `/privacy`, `/terms`, `/contact` | 0 Floor FAIL in the rendered pages; every Reflex fixed or waived on the record in the `globals.css` stamp; every WARN fixed or dismissed |
+| D-02 | Static pass in a Next.js project | Floor 50 and 76 can fire falsely (it groups by folder and reads credits only from `.html`); confirm in the served page (B-15, computed `overflow-wrap` on every h1/h2) |

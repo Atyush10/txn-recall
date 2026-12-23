@@ -87,7 +87,7 @@ export function classify(raw: RawTxn, d: Decoded): Base {
   if (d.rail === "ATM") return { description: "ATM cash withdrawal", category: "Cash", confidence: "high", reason: "ATM withdrawal code in narration", source: "rail", suggestions: [] };
   if (d.rail === "INTEREST" && !debit) return { description: "Interest credited", category: "Income", confidence: "high", reason: "Interest credit code in narration", source: "rail", suggestions: [] };
   if (d.rail === "CHARGES" && debit) return { description: "Bank charges / fees", category: "Fees & Charges", confidence: "high", reason: "Charge/fee code in narration", source: "rail", suggestions: [] };
-  if (d.rail === "SALARY" && !debit) return { description: name ? `Salary — ${name}` : "Salary credited", category: "Income", confidence: "high", reason: "“SAL/SALARY” in narration", source: "rail", suggestions: [] };
+  if (d.rail === "SALARY" && !debit) return { description: name ? `Salary: ${name}` : "Salary credited", category: "Income", confidence: "high", reason: "“SAL/SALARY” in narration", source: "rail", suggestions: [] };
 
   // 2. Known merchant
   const hit = findMerchant({ vpa: d.vpa, payeeName: d.payeeName, narration: raw.narration });
@@ -97,7 +97,7 @@ export function classify(raw: RawTxn, d: Decoded): Base {
     if (!debit) {
       const refund = isRefund(raw.narration) || mer.category !== "Investments";
       return {
-        description: refund && mer.category !== "Investments" ? `Refund / credit — ${mer.name}` : `${mer.name} (credit)`,
+        description: refund && mer.category !== "Investments" ? `Refund or credit: ${mer.name}` : `${mer.name} (credit)`,
         category: mer.category === "Investments" ? "Investments" : "Income",
         confidence: hit.via === "narration" ? "medium" : "high",
         reason: why,
@@ -105,13 +105,17 @@ export function classify(raw: RawTxn, d: Decoded): Base {
         suggestions: [],
       };
     }
-    const desc = d.note && !/payment/i.test(d.note) ? `${mer.name} — ${titleCase(d.note)}` : mer.name;
+    // "Amazon (order)", "BESCOM (electricity bill)": the UPI note, minus a repeat of the merchant's name
+    const note = d.note && !/payment/i.test(d.note)
+      ? d.note.replace(new RegExp(`^(?:\\s*${mer.name.replace(/[^a-z0-9]+/gi, "\\W*")}\\W*)+`, "i"), "").trim().toLowerCase()
+      : "";
+    const desc = note ? `${mer.name} (${note})` : mer.name;
     const strong = hit.via !== "narration" || hit.matched.includes(" ") || hit.matched.length >= 8;
     return { description: desc, category: mer.category, confidence: strong ? "high" : "medium", reason: why, source: "merchant", suggestions: [] };
   }
 
   // 3. Refund / reversal credits
-  if (!debit && isRefund(raw.narration)) return { description: name ? `Refund — ${name}` : "Refund / reversal", category: "Income", confidence: "medium", reason: "Refund/reversal keyword in narration", source: "rail", suggestions: [] };
+  if (!debit && isRefund(raw.narration)) return { description: name ? `Refund: ${name}` : "Refund / reversal", category: "Income", confidence: "medium", reason: "Refund/reversal keyword in narration", source: "rail", suggestions: [] };
 
   // 4. Local business keywords in the payee name ("SHREE GANESH STORES", "ANNAPURNA HOTEL")
   const hint = name ? BUSINESS_HINTS.find((h) => h.re.test(name)) : undefined;
@@ -131,10 +135,10 @@ export function classify(raw: RawTxn, d: Decoded): Base {
   if (qr && debit) {
     const small = Math.abs(raw.amount) <= 200;
     return {
-      description: name && !looksLikePerson(name) ? `${name} (shop)` : name ? `${name} — local shop` : `Local shop (${qr})`,
+      description: name && !looksLikePerson(name) ? `${name} (shop)` : name ? `${name} (local shop)` : `Local shop (${qr})`,
       category: "Uncategorised",
       confidence: "low",
-      reason: `Merchant QR payment via ${qr}${small ? "; small amount — likely tea/snacks, auto or a local purchase" : ""}`,
+      reason: `Merchant QR payment via ${qr}${small ? "; small amount, likely tea or snacks, an auto ride or a local purchase" : ""}`,
       source: "pattern",
       suggestions: amountSuggestions(raw.amount),
     };
@@ -148,7 +152,7 @@ export function classify(raw: RawTxn, d: Decoded): Base {
     const who = name ?? (d.vpa && !isPhoneVpa(d.vpa) ? d.vpa : "a contact");
     const noteHint = d.note ? NOTE_HINTS.find((h) => h.re.test(d.note!)) : undefined;
     if (noteHint && debit)
-      return { description: `${titleCase(d.note!)} — paid to ${who}`, category: noteHint.category, confidence: "medium", reason: `Person-to-person payment; your UPI note “${d.note}” suggests ${noteHint.category}`, source: "p2p", suggestions: [noteHint.category, "Transfers"] };
+      return { description: `${titleCase(d.note!)}: paid to ${who}`, category: noteHint.category, confidence: "medium", reason: `Person-to-person payment; your UPI note “${d.note}” suggests ${noteHint.category}`, source: "p2p", suggestions: [noteHint.category, "Transfers"] };
     return debit
       ? { description: `Paid to ${who}`, category: "Transfers", confidence: "medium", reason: `Person-to-person ${d.rail} transfer${d.note ? `; note “${d.note}”` : ""}`, source: "p2p", suggestions: ["Transfers", "Rent", "Food & Dining", "Personal Care"] }
       : { description: `Received from ${who}`, category: "Transfers", confidence: "medium", reason: `Incoming person-to-person ${d.rail} transfer`, source: "p2p", suggestions: ["Transfers", "Income"] };
@@ -158,8 +162,8 @@ export function classify(raw: RawTxn, d: Decoded): Base {
   if (!debit && name && BUSINESS_WORDS.test(name)) return { description: `Credit from ${name}`, category: "Income", confidence: "medium", reason: "Credit from a registered business", source: "rail", suggestions: ["Income", "Transfers"] };
 
   // 8. Auto-debits (NACH/ACH/SI)
-  if (d.rail === "NACH" && debit) return { description: name ? `Auto-debit — ${name}` : "Auto-debit (mandate)", category: "EMI & Loans", confidence: "medium", reason: "NACH/ACH mandate — usually an EMI, SIP or insurance premium", source: "rail", suggestions: ["EMI & Loans", "Investments", "Insurance", "Bills & Utilities"] };
-  if (d.rail === "BILLPAY" && debit) return { description: name ? `Bill payment — ${name}` : "Bill payment", category: "Bills & Utilities", confidence: "medium", reason: "Bill-pay (BBPS) code in narration", source: "rail", suggestions: [] };
+  if (d.rail === "NACH" && debit) return { description: name ? `Auto-debit: ${name}` : "Auto-debit (mandate)", category: "EMI & Loans", confidence: "medium", reason: "NACH/ACH mandate — usually an EMI, SIP or insurance premium", source: "rail", suggestions: ["EMI & Loans", "Investments", "Insurance", "Bills & Utilities"] };
+  if (d.rail === "BILLPAY" && debit) return { description: name ? `Bill payment: ${name}` : "Bill payment", category: "Bills & Utilities", confidence: "medium", reason: "Bill-pay (BBPS) code in narration", source: "rail", suggestions: [] };
 
   // 9. Fallback
   const desc = (name ?? (d.vpa ? d.vpa : titleCase(raw.narration.replace(/\d{6,}/g, "").replace(/[/\-_]+/g, " ")).slice(0, 48))) || "Unknown transaction";
@@ -175,26 +179,26 @@ export function classify(raw: RawTxn, d: Decoded): Base {
 
 const dayDiff = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
-/** Greedy amount + date (±2 days) matching of Quick Capture notes to debit lines. */
-export function matchNotes(txns: RawTxn[], notes: QuickNote[]): Map<string, QuickNote> {
-  const out = new Map<string, QuickNote>();
+export type NoteMatch = QuickNote & { /** 2+ debit lines fit this note; the closest is only a suggestion */ ambiguous: boolean };
+
+const paiseOf = (n: number) => Math.round(Math.abs(n) * 100);
+
+/**
+ * Quick Capture notes to debit lines: exact amount (to the paisa), within ±2 days, each note to at most one line
+ * and each line to at most one note. With one candidate the match is sure; with more, the closest date is
+ * suggested and flagged ambiguous (counted over every fitting line, so a second note can't make it look sure).
+ */
+export function matchNotes(txns: RawTxn[], notes: QuickNote[]): Map<string, NoteMatch> {
+  const out = new Map<string, NoteMatch>();
   const used = new Set<string>();
   const debits = txns.filter((t) => t.amount < 0).sort((a, b) => a.date.localeCompare(b.date));
   for (const note of [...notes].sort((a, b) => a.date.localeCompare(b.date))) {
+    const fits = debits.filter((t) => paiseOf(t.amount) === paiseOf(note.amount) && dayDiff(t.date, note.date) <= 2);
     let best: RawTxn | null = null;
-    let bestDiff = Infinity;
-    for (const t of debits) {
-      if (used.has(t.id)) continue;
-      if (Math.abs(Math.abs(t.amount) - Math.abs(note.amount)) > 0.5) continue;
-      const diff = dayDiff(t.date, note.date);
-      if (diff <= 2 && diff < bestDiff) {
-        best = t;
-        bestDiff = diff;
-      }
-    }
+    for (const t of fits) if (!used.has(t.id) && (!best || dayDiff(t.date, note.date) < dayDiff(best.date, note.date))) best = t;
     if (best) {
       used.add(best.id);
-      out.set(best.id, note);
+      out.set(best.id, { ...note, ambiguous: fits.length > 1 });
     }
   }
   return out;
@@ -224,8 +228,11 @@ export function enrichAll(raws: RawTxn[], ctx: EnrichContext = {}): Enriched[] {
       r = {
         description: note.note,
         category: note.category ?? (r.category !== "Uncategorised" ? r.category : "Uncategorised"),
-        confidence: note.category || r.category !== "Uncategorised" ? "high" : "medium",
-        reason: `Matched your Quick Capture note from ${note.date}`,
+        // An ambiguous match is never auto-completed: it waits in Review for the person to confirm
+        confidence: !note.ambiguous && (note.category || r.category !== "Uncategorised") ? "high" : "medium",
+        reason: note.ambiguous
+          ? `Probably your Quick Capture note from ${note.date}; another payment of the same amount is within 2 days, so please confirm`
+          : `Matched your Quick Capture note from ${note.date}`,
         source: "note",
         suggestions: r.suggestions,
       };
@@ -238,3 +245,11 @@ export function enrichAll(raws: RawTxn[], ctx: EnrichContext = {}): Enriched[] {
 }
 
 export const needsReview = (t: Enriched) => t.confidence !== "high";
+
+/**
+ * The one definition of progress used everywhere: "review" = anything not High (Medium included);
+ * "tagged" = High because of you (an edit, your rule, or your Quick Capture note); "auto" = High from the engine alone.
+ */
+export type Bucket = "auto" | "tagged" | "review";
+const BY_YOU: readonly Source[] = ["user", "rule", "note"];
+export const bucketOf = (t: Enriched): Bucket => (needsReview(t) ? "review" : BY_YOU.includes(t.source) ? "tagged" : "auto");

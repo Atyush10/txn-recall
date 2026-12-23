@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Category, Confidence, Enriched } from "../../types";
-import { byCategory, memoryJoggers, monthLabel, monthOf, monthsIn, recurring, smallLeakage, summarize, topPayees } from "../insights";
+import { byCategory, memoryJoggers, monthLabel, monthOf, monthsIn, recurring, reviewGroups, smallLeakage, summarize, topPayees } from "../insights";
 
 let n = 0;
 function tx(over: Partial<Enriched> & { amount: number; date?: string }): Enriched {
@@ -49,26 +49,32 @@ describe("summarize", () => {
   it("spend excludes Transfers, Investments and Income", () => {
     expect(s.spend).toBe(1500);
   });
-  it("counts identified (non-low) and to-review (non-high)", () => {
+  // Requirement change (Dec 2026): Medium no longer counts as identified; it is in "Needs review" with Low.
+  it("splits lines into auto-done (High from the engine), tagged by you, and needs review (Medium and Low)", () => {
     expect(s.count).toBe(6);
-    expect(s.identifiedCount).toBe(5);
-    expect(s.identifiedPct).toBe(Math.round((5 / 6) * 100));
-    expect(s.toReview).toBe(2);
+    expect(s.progress.auto.count).toBe(4);
+    expect(s.progress.tagged.count).toBe(0);
+    expect(s.progress.review.count).toBe(2);
+    expect(s.progress.auto.pct).toBe(Math.round((4 / 6) * 100));
   });
-  it("identified value % is weighted by absolute amount", () => {
+  it("value % is weighted by absolute amount", () => {
     const total = 100000 + 1000 + 500 + 20000 + 10000 + 300;
-    expect(s.identifiedValuePct).toBe(Math.round(((total - 500) / total) * 100));
+    expect(s.progress.auto.valuePct).toBe(Math.round(((total - 500 - 20000) / total) * 100));
+    expect(s.progress.review.valuePct).toBe(Math.round(((500 + 20000) / total) * 100));
+  });
+  it("High from your edit, your rule or your note counts as tagged, not auto-done", () => {
+    const st = summarize([tx({ amount: -1, source: "user" }), tx({ amount: -1, source: "rule" }), tx({ amount: -1, source: "note" }), tx({ amount: -1, source: "merchant" }), tx({ amount: -1, source: "note", confidence: "medium" })]);
+    expect([st.progress.auto.count, st.progress.tagged.count, st.progress.review.count]).toEqual([1, 3, 1]);
   });
   it("empty input yields zeros, not NaN", () => {
-    expect(summarize([])).toEqual({
-      moneyIn: 0, moneyOut: 0, spend: 0, net: 0, count: 0, identifiedCount: 0, identifiedValuePct: 0, identifiedPct: 0, toReview: 0,
-    });
+    const zero = { count: 0, pct: 0, valuePct: 0 };
+    expect(summarize([])).toEqual({ moneyIn: 0, moneyOut: 0, spend: 0, net: 0, count: 0, progress: { auto: zero, tagged: zero, review: zero } });
   });
-  it("all-low input gives 0%", () => {
+  it("all-low input gives 0% auto-done and everything in review", () => {
     const s0 = summarize([tx({ amount: -10, confidence: "low" }), tx({ amount: -20, confidence: "low" })]);
-    expect(s0.identifiedPct).toBe(0);
-    expect(s0.identifiedValuePct).toBe(0);
-    expect(s0.toReview).toBe(2);
+    expect(s0.progress.auto.pct).toBe(0);
+    expect(s0.progress.auto.valuePct).toBe(0);
+    expect(s0.progress.review.count).toBe(2);
   });
   it("sums stay exact for paise-like decimals", () => {
     const s1 = summarize(Array.from({ length: 10 }, () => tx({ amount: -0.1 })));
@@ -164,13 +170,14 @@ describe("smallLeakage", () => {
     tx({ amount: -75, category: "Groceries", confidence: "low" }),
   ];
   it("counts debits <= threshold (default 200), excluding credits and non-spend", () => {
-    expect(smallLeakage(d)).toEqual({ count: 3, amount: 295, unidentified: 2 });
+    // Medium (-200) now counts as needing review too (requirement change)
+    expect(smallLeakage(d)).toEqual({ count: 3, amount: 295, toReview: 3 });
   });
   it("threshold is configurable", () => {
-    expect(smallLeakage(d, 50)).toEqual({ count: 1, amount: 20, unidentified: 1 });
+    expect(smallLeakage(d, 50)).toEqual({ count: 1, amount: 20, toReview: 1 });
     expect(smallLeakage(d, 1000).count).toBe(4);
   });
-  it("empty", () => expect(smallLeakage([])).toEqual({ count: 0, amount: 0, unidentified: 0 }));
+  it("empty", () => expect(smallLeakage([])).toEqual({ count: 0, amount: 0, toReview: 0 }));
 });
 
 describe("memoryJoggers", () => {
@@ -234,4 +241,27 @@ describe("memoryJoggers", () => {
     expect(memoryJoggers(tx({ amount: 500 }), []).some((x) => x.kind === "pattern")).toBe(false);
     expect(memoryJoggers(tx({ amount: 60 }), []).some((x) => x.kind === "pattern")).toBe(false);
   });
+});
+
+describe("reviewGroups", () => {
+  const g = reviewGroups([
+    tx({ amount: -60, payeeKey: "out|vpa:tea@ybl", date: "2026-11-09" }),
+    tx({ amount: -40, payeeKey: "out|vpa:tea@ybl", date: "2026-11-02" }),
+    tx({ amount: -500, payeeKey: "out|name:ravi" }),
+    tx({ amount: -30, payeeKey: "out|vpa:tea@ybl", date: "2026-11-05" }),
+    tx({ amount: -10, payeeKey: "out|nar:misc" }),
+  ]);
+  it("one group per payee key, sorted by total value, highest first", () => {
+    expect(g.map((x) => x.key)).toEqual(["out|name:ravi", "out|vpa:tea@ybl", "out|nar:misc"]);
+  });
+  it("count, total and average per group; lines in date order", () => {
+    const tea = g[1];
+    expect([tea.txns.length, tea.total, tea.average]).toEqual([3, -130, -43.33]);
+    expect(tea.txns.map((t) => t.date)).toEqual(["2026-11-02", "2026-11-05", "2026-11-09"]);
+  });
+  it("ties on value go to the group with more lines", () => {
+    const t = reviewGroups([tx({ amount: -100, payeeKey: "a" }), tx({ amount: -50, payeeKey: "b" }), tx({ amount: -50, payeeKey: "b" })]);
+    expect(t.map((x) => x.key)).toEqual(["b", "a"]);
+  });
+  it("empty", () => expect(reviewGroups([])).toEqual([]));
 });

@@ -16,6 +16,8 @@ model User {
   aiEnabled    Boolean  @default(false)
   /// Null until the address is confirmed; unverified accounts can't sign in and are purged after 7 days
   emailVerifiedAt DateTime?
+  /// "Try with a sample statement" accounts: no password, no AI, deleted 24 h after creation
+  isDemo       Boolean  @default(false)
   createdAt    DateTime @default(now())
 
   sessions     Session[]
@@ -160,4 +162,23 @@ model RateLimit {
   key       String   @id
   count     Int
   windowEnd DateTime
+}
+
+/// User-testing measurement, one row per upload. Counts and timestamps only: never amounts, narrations,
+/// payee names or notes, and no link to the user, so it holds no personal data and survives account deletion.
+model UploadMetric {
+  id             String    @id @default(cuid())
+  /// The upload it measures (no foreign key: the statement may be deleted, the counts stay)
+  statementId    String    @unique
+  isDemo         Boolean
+  totalLines     Int
+  autoDone       Int
+  taggedByUser   Int
+  stillInReview  Int
+  inboxOpenedAt  DateTime?
+  inboxClearedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([isDemo, createdAt])
 }

@@ -27,6 +27,7 @@ export interface SessionUser {
   email: string;
   name: string | null;
   aiEnabled: boolean;
+  isDemo: boolean;
   sessionId: string;
 }
 
@@ -44,7 +45,7 @@ export async function currentUser(): Promise<SessionUser | null> {
   if (now - s.lastSeenAt.getTime() > TOUCH_EVERY_MS) {
     await prisma.session.update({ where: { id }, data: { lastSeenAt: new Date(now) } }).catch(() => {});
   }
-  return { id: s.user.id, email: s.user.email, name: s.user.name, aiEnabled: s.user.aiEnabled, sessionId: id };
+  return { id: s.user.id, email: s.user.email, name: s.user.name, aiEnabled: s.user.aiEnabled, isDemo: s.user.isDemo, sessionId: id };
 }
 
 export async function destroySession(): Promise<void> {

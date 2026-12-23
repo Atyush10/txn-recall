@@ -1,0 +1,34 @@
+[
+ {
+  "shape": "Map / Diagram",
+  "theme": "dusk",
+  "axes": "dark/grotesk-sans/cool",
+  "hero": "settled",
+  "nav": "edge-aligned bar",
+  "footer": "colophon",
+  "imagery": "photographs 1 (library), product captures 2",
+  "photos": [
+   "vallee-brouillard"
+  ],
+  "entry": "redesign",
+  "fingerprint": "recall-dusk-map-settled",
+  "sections": [
+   "hero",
+   "map",
+   "rows",
+   "close",
+   "colophon"
+  ],
+  "signature": "one real bank line traced from a cryptic UPI string to a plain answer",
+  "waived": [
+   "78",
+   "59",
+   "77",
+   "44c",
+   "85"
+  ],
+  "prompt": "redesign src/app (Recall: monthly bank statement reconciliation)",
+  "date": "2026-12-10",
+  "mode": "build"
+ }
+]

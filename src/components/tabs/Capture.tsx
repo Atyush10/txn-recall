@@ -2,7 +2,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { api } from "@/lib/client/api";
 import { CATEGORIES, type Category, type Enriched, type QuickNote } from "@/lib/types";
-import { Alert, Button, Card, Field, Input, inr } from "../ui";
+import { Alert, Button, Card, Field, Input, Select, inr } from "../ui";
 
 const today = () => {
   const d = new Date();
@@ -50,54 +50,71 @@ export function Capture({ notes, txns, onChanged }: { notes: QuickNote[]; txns: 
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-5">
-      <Card className="space-y-4 lg:col-span-2">
-        <div>
-          <h1 className="text-xl font-semibold">Quick Capture</h1>
-          <p className="mt-1 text-sm text-muted">Just paid ₹40 at a tea stall? Note it in 3 seconds. When the statement arrives we match it by amount and date (±2 days), so you never have to remember.</p>
-        </div>
-        {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
-        <form onSubmit={add} className="space-y-3">
-          <Field id="amt" label="Amount (₹)">
-            <Input id="amt" inputMode="decimal" type="number" min="1" step="0.01" max="10000000" value={amount} onChange={(e) => setAmount(e.target.value)} required autoFocus />
-          </Field>
-          <Field id="note" label="What for?">
-            <Input id="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="Chai with Ravi" required />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field id="date" label="Date">
-              <Input id="date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
+    <div className="space-y-6">
+      <div>
+        <h1 className="max-w-none text-2xl font-medium">Quick Capture</h1>
+        <p className="mt-2 max-w-[60ch] text-sm text-muted">Just paid ₹40 at a tea stall? Note it in 3 seconds. When the statement arrives we match it by amount and date (±2 days), so you never have to remember.</p>
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-5">
+        <Card className="space-y-4 lg:col-span-2">
+          {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
+          <form onSubmit={add} className="space-y-4">
+            <Field id="amt" label="Amount (₹)">
+              <Input id="amt" inputMode="decimal" type="number" min="1" step="0.01" max="10000000" value={amount} onChange={(e) => setAmount(e.target.value)} required autoFocus className="tabular" />
             </Field>
-            <Field id="ncat" label="Category">
-              <select id="ncat" value={category} onChange={(e) => setCategory(e.target.value as Category | "")} className="h-10 w-full rounded-lg border border-line bg-surface px-2 text-sm">
-                <option value="">Auto</option>
-                {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-              </select>
+            <Field id="note" label="What for?">
+              <Input id="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="Chai with Ravi" required />
             </Field>
-          </div>
-          <Button type="submit" className="w-full" disabled={busy}>{busy ? "Saving…" : "Save note"}</Button>
-        </form>
-        <p className="text-xs text-muted">Tip: add this page to your phone's home screen for one-tap capture.</p>
-      </Card>
+            <div className="grid grid-cols-2 gap-3">
+              <Field id="date" label="Date">
+                <Input id="date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
+              </Field>
+              <Field id="ncat" label="Category">
+                <Select id="ncat" wrapperClassName="w-full" value={category} onChange={(e) => setCategory(e.target.value as Category | "")}>
+                  <option value="">Auto</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <Button type="submit" className="w-full" disabled={busy} aria-busy={busy || undefined}>
+              {busy ? "Saving…" : "Save note"}
+            </Button>
+          </form>
+          <p className="text-sm text-muted">Tip: add this page to your phone’s home screen for one-tap capture.</p>
+        </Card>
 
-      <Card className="lg:col-span-3">
-        <h2 className="font-semibold">Your notes</h2>
-        <ul className="mt-3 divide-y divide-line">
-          {notes.map((n) => {
-            const t = matched.get(n.id);
-            return (
-              <li key={n.id} className="flex items-center gap-3 py-2.5 text-sm">
-                <span className="w-24 shrink-0 text-muted tabular">{n.date}</span>
-                <span className="min-w-0 flex-1 truncate">{n.note}{n.category && <span className="text-muted"> · {n.category}</span>}</span>
-                <span className="tabular">{inr(n.amount)}</span>
-                <span className={t ? "text-xs text-good" : "text-xs text-muted"}>{t ? "✓ matched" : "waiting"}</span>
-                <Button size="sm" variant="ghost" onClick={() => remove(n.id)} aria-label={`Delete note ${n.note}`}><span aria-hidden>✕</span></Button>
-              </li>
-            );
-          })}
-          {!notes.length && <li className="py-8 text-center text-sm text-muted">No notes yet.</li>}
-        </ul>
-      </Card>
+        <Card className="lg:col-span-3">
+          <h2 className="max-w-none text-lg font-medium">Your notes</h2>
+          <ul className="mt-4 divide-y divide-line border-t border-line">
+            {notes.map((n) => {
+              const t = matched.get(n.id);
+              return (
+                <li key={n.id} className="flex items-center gap-3 py-3 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate">{n.note}</div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 text-muted">
+                      <span className="tabular">{n.date}</span>
+                      {n.category && <span>{n.category}</span>}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="tabular">{inr(n.amount)}</div>
+                    <div className={t ? "mt-1 text-good" : "mt-1 text-warn"}>{t ? "matched" : "waiting"}</div>
+                  </div>
+                  <Button size="sm" variant="ghost" className="px-3" onClick={() => remove(n.id)} aria-label={`Delete note ${n.note}`}>
+                    <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+                      <path d="M4 4l8 8M12 4l-8 8" />
+                    </svg>
+                  </Button>
+                </li>
+              );
+            })}
+            {!notes.length && <li className="py-10 text-center text-sm text-muted">No notes yet.</li>}
+          </ul>
+        </Card>
+      </div>
     </div>
   );
 }

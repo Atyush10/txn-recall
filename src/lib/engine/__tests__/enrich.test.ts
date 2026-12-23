@@ -69,7 +69,7 @@ describe("classify: known merchants", () => {
     expect(c.reason).toContain("swiggy.in@icici");
   });
   it("includes a meaningful UPI note in the description", () => {
-    expect(cls(upi("UBER INDIA", "uber.rides@hdfcbank", "Uber trip"), -200).description).toBe("Uber — Uber Trip");
+    expect(cls(upi("UBER INDIA", "uber.rides@hdfcbank", "Uber trip"), -200).description).toBe("Uber (trip)");
   });
   it("POS DMart narration match is high (multi-word) and Groceries", () => {
     const c = cls("POS 416021XXXXXX1234 DMART AVENUE SUPERMARTS", -3870);
@@ -128,13 +128,13 @@ describe("classify: QR local shops", () => {
     expect(c.reason).toMatch(/Merchant QR/);
   });
   it("small QR payment reason hints at tea/snacks; large one does not", () => {
-    expect(cls(upi("X", "q912345678@ybl"), -40).reason).toMatch(/tea\/snacks/);
-    expect(cls(upi("X", "q912345678@ybl"), -4000).reason).not.toMatch(/tea\/snacks/);
+    expect(cls(upi("X", "q912345678@ybl"), -40).reason).toMatch(/tea or snacks/);
+    expect(cls(upi("X", "q912345678@ybl"), -4000).reason).not.toMatch(/tea or snacks/);
   });
   it("QR with a person-like name is still a low-confidence shop", () => {
     const c = cls(upi("RAJU", "q912345678@ybl"), -30);
     expect(c.confidence).toBe("low");
-    expect(c.description).toBe("Raju — local shop");
+    expect(c.description).toBe("Raju (local shop)");
   });
   it("QR with no name gives a provider-based description", () => {
     expect(cls("UPI-q912345678@ybl-YESB0YBLUPI-434512345678-Payment", -30).description).toBe("Local shop (PhonePe QR)");
@@ -262,10 +262,13 @@ describe("matchNotes", () => {
   it("does not match beyond 2 days (US5: 3 Nov note vs 6 Nov debit)", () => {
     expect(matchNotes([raw("x", -60, "2026-11-06", "t1")], [note("n1", "2026-11-03", 60)]).size).toBe(0);
   });
-  it("amount tolerance is +-0.5", () => {
+  it("amount must match exactly, to the paisa", () => {
     const t = raw("x", -60, "2026-11-03", "t1");
-    expect(matchNotes([t], [note("n1", "2026-11-03", 60.5)]).size).toBe(1);
-    expect(matchNotes([t], [note("n1", "2026-11-03", 59.5)]).size).toBe(1);
+    // Requirement change (Dec 2026): exact amount to the paisa; the old ±₹0.50 tolerance is gone
+    expect(matchNotes([t], [note("n1", "2026-11-03", 60)]).size).toBe(1);
+    expect(matchNotes([t], [note("n1", "2026-11-03", 60.5)]).size).toBe(0);
+    expect(matchNotes([t], [note("n1", "2026-11-03", 59.5)]).size).toBe(0);
+    expect(matchNotes([t], [note("n1", "2026-11-03", 60.01)]).size).toBe(0);
     expect(matchNotes([t], [note("n1", "2026-11-03", 60.6)]).size).toBe(0);
     expect(matchNotes([t], [note("n1", "2026-11-03", 61)]).size).toBe(0);
   });
@@ -291,6 +294,35 @@ describe("matchNotes", () => {
   });
   it("matches across a month boundary", () => {
     expect(matchNotes([raw("x", -60, "2026-12-01", "t")], [note("n1", "2026-11-30", 60)]).size).toBe(1);
+  });  it("one candidate line: a sure match (not ambiguous)", () => {
+    expect(matchNotes([raw("x", -60, "2026-11-04", "t")], [note("n1", "2026-11-03", 60)]).get("t")?.ambiguous).toBe(false);
+  });
+  it("2+ candidates: the closest date is suggested and flagged ambiguous", () => {
+    const m = matchNotes([raw("x", -60, "2026-11-05", "far"), raw("x", -60, "2026-11-04", "near")], [note("n1", "2026-11-03", 60)]);
+    expect([...m.keys()]).toEqual(["near"]);
+    expect(m.get("near")?.ambiguous).toBe(true);
+  });
+  it("a second note can't make the leftover line look sure: both stay ambiguous", () => {
+    const m = matchNotes([raw("x", -60, "2026-11-03", "a"), raw("x", -60, "2026-11-03", "b")], [note("n1", "2026-11-03", 60), note("n2", "2026-11-03", 60)]);
+    expect([...m.values()].map((n) => n.ambiguous)).toEqual([true, true]);
+  });
+  it("a different amount nearby does not make a match ambiguous", () => {
+    expect(matchNotes([raw("x", -60, "2026-11-03", "t"), raw("x", -61, "2026-11-03", "u")], [note("n1", "2026-11-03", 60)]).get("t")?.ambiguous).toBe(false);
+  });
+});
+
+describe("enrichAll: Quick Capture confidence", () => {
+  const n1: QuickNote = { id: "n1", date: "2026-11-03", amount: 60, note: "chai", category: "Food & Dining", createdAt: "" };
+  it("one candidate with a category: High, done", () => {
+    const [e] = enrichAll([raw("x", -60, "2026-11-03", "t")], { notes: [n1] });
+    expect([e.confidence, e.source, e.description]).toEqual(["high", "note", "chai"]);
+  });
+  it("two candidates: the closest gets the note at Medium and goes to Review; the other is untouched", () => {
+    const es = enrichAll([raw("x", -60, "2026-11-03", "near"), raw("x", -60, "2026-11-05", "far")], { notes: [n1] });
+    const near = es.find((e) => e.id === "near")!;
+    expect([near.confidence, near.source, near.noteId]).toEqual(["medium", "note", "n1"]);
+    expect(near.reason).toMatch(/please confirm/);
+    expect(es.find((e) => e.id === "far")!.noteId).toBeUndefined();
   });
 });
 
@@ -347,6 +379,12 @@ describe("enrichAll: precedence", () => {
       overrides: ov({ tx1: { description: "Manual", category: "Health" } }),
     });
     expect(e).toMatchObject({ description: "Manual", category: "Health", source: "user", confidence: "high", reason: "Set by you" });
+  });
+  it("tagging a payee's group (a rule) never overwrites a manual edit on one of its lines", () => {
+    const qr2 = raw(upi("X", "q912345678@ybl", "Payment", "YESB0YBLUPI"), -80, "2026-11-06", "tx3");
+    const [a, b] = enrichAll([qr, qr2], { rules: [qrRule], overrides: ov({ tx2: { description: "Medicine", category: "Health" } }) });
+    expect([a.description, a.category, a.source]).toEqual(["Medicine", "Health", "user"]);
+    expect([b.description, b.category, b.source]).toEqual(["Raju Tea", "Food & Dining", "rule"]);
   });
   it("override only affects its own transaction id", () => {
     const out = enrichAll([swiggy, qr], { overrides: ov({ tx1: { description: "Manual", category: "Health" } }) });

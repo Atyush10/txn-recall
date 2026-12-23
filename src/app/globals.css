@@ -1,79 +1,223 @@
+/* Hallmark · shape: Map / Diagram (/), app screen (/app), form screens (auth), long document (legal) · genre: modern-minimal · theme: Noir, restyled 22 Dec 2026 at the owner's request after CRED (black, white, Fraunces + Urbanist, square edges, green kept for "identified"); was Dusk (deal 1/3, seed monthly-bank-statement-reconciliation-d158·8cfee337·2026-12-03·r0) · redesign: full · draw: 3f43e4
+ * hero: Settled (/) · nav: edge-aligned bar (draw dealt a banner; no announcement exists) · footer: colophon (draw dealt a letter close; no sign-off exists) · imagery: the statement river (CSS, no photograph), the product 3 (captures) · signature: one real bank line traced from a cryptic UPI string to a plain answer · dusk: fog/periwinkle-apricot/glass
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · fold: pass · job: sign up · v2.0.0
+ * hero-review: fix · 5 findings · 4 resolved, 1 partial then widened · finish-review: fix · 8 findings · 8 resolved */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: P, a calm tool page argues little; the diagram makes the argument (your bank's string, our plain answer) instead of a steps row */
+/* Hallmark · dismissed 3 · .node + .node::before is an 8px arrowhead (a CSS triangle) joining the diagram's nodes, not a side stripe on a card */
+/* Hallmark · waive 78 · Long Document shape on /privacy, /terms and /contact · legal clauses read as one column with inline heads, so each h2 stays a short lead-in at the body's scale */
+/* Hallmark · waive 59 · Long Document shape, the gap is the divider · the privacy and terms clauses are read in order, so an even 40px pause between clauses is the rhythm, not a landing band */
+/* Hallmark · waive 77 · Long Document shape, a 60ch measure · terms and privacy text set ten columns wide would run past 120 characters a line and stop being readable */
+/* Hallmark · waive 44c · Banner posture, a title band with the version line · the legal documents open straight on their text; a full first screen would bury the clauses a reader came for */
+/* Hallmark · waive 85 · the form's button starts the product (Sign in, Create account) · the auth screens close on signing in because that form is the screen's whole job */
+/* Hallmark · reworded "Know what every transaction was for — even 30 days later" to "Know what every transaction was for." with "Even 30 days later" opening the lede · 63 names the dash-joined head */
+/* Hallmark · reworded "What we don't do" to "What we don’t do" · the typographic apostrophe, same words */
+/* Hallmark · dismissed 77 · the landing keeps the original page's four facts and nothing invented; a fifth section would need a metric or a quote nobody gave */
+
 @import "tailwindcss";
+/* Tokens unlayered so they win over Tailwind's theme layer; base in the base layer so utilities still win over it */
+@import "./tokens.css";
+@import "./base.css" layer(base);
 
-:root {
-  --bg: #f6f7fb;
-  --surface: #ffffff;
-  --surface-2: #f1f3f8;
-  --border: #e3e6ee;
-  --text: #141824;
-  --muted: #5b6275;
-  --brand: #4f46e5;
-  --brand-ink: #ffffff;
-  --brand-soft: #eef0ff;
-  --good: #0a6e49;
-  --good-soft: #e6f6ef;
-  --warn: #a45f00;
-  --warn-soft: #fff4e0;
-  --bad: #c0303f;
-  --bad-soft: #fdecee;
-  --bad-ink: #ffffff;
-  color-scheme: light dark;
-}
+/* Display heads wrap a long word instead of pushing the page sideways (Floor 50). Every h1/h2 already asks for exactly this, so it overrides nothing. */
+h1, h2 { overflow-wrap: break-word; min-width: 0; }
+/* The scaffold's responsive token steps, repeated unlayered: the tokens are unlayered, so overrides inside the
+   base layer would never win (phones would keep the 64px desktop gutter). */
+@media (max-width: 60rem) { :root { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; } }
+@media (max-width: 40rem) { :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; } }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1017;
-    --surface: #151a24;
-    --surface-2: #1c2230;
-    --border: #2a3142;
-    --text: #e8ebf2;
-    --muted: #9aa3b8;
-    --brand: #8b84ff;
-    --brand-ink: #0d1017;
-    --brand-soft: #23244a;
-    --good: #3ccf91;
-    --good-soft: #12291f;
-    --warn: #f0b04a;
-    --warn-soft: #2d2412;
-    --bad: #ff7a86;
-    --bad-soft: #2e161a;
-    --bad-ink: #0d1017;
-  }
-}
-
+/* Recall's semantic utility names, mapped onto Dusk. Two signals only: periwinkle = done/matched/on, apricot = open/waiting.
+   Error red is for errors and destructive actions, never for a debit. */
 @theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-line: var(--border);
-  --color-ink: var(--text);
-  --color-muted: var(--muted);
-  --color-brand: var(--brand);
-  --color-brand-ink: var(--brand-ink);
-  --color-brand-soft: var(--brand-soft);
-  --color-good: var(--good);
-  --color-good-soft: var(--good-soft);
-  --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
-  --color-bad: var(--bad);
-  --color-bad-soft: var(--bad-soft);
-  --color-bad-ink: var(--bad-ink);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --color-bg: var(--color-paper);
+  --color-surface: var(--color-paper-2);
+  --color-surface-2: var(--color-paper-3);
+  --color-line: var(--color-rule);
+  --color-ink: var(--color-ink);
+  --color-ink-2: var(--color-ink-2);
+  --color-muted: var(--color-muted);
+  /* Primary actions are white on black; green is kept for "done/identified" and focus only */
+  --color-brand: var(--color-light);
+  --color-brand-ink: var(--color-shade);
+  --color-brand-hi: var(--color-light-hi);
+  --color-brand-soft: color-mix(in oklab, var(--color-light) 10%, var(--color-paper));
+  --color-good: var(--color-accent);
+  --color-good-soft: color-mix(in oklab, var(--color-accent) 14%, var(--color-paper));
+  --color-warn: var(--color-accent-2);
+  --color-warn-soft: color-mix(in oklab, var(--color-accent-2) 14%, var(--color-paper));
+  --color-bad: var(--color-error);
+  --color-bad-soft: color-mix(in oklab, var(--color-error) 14%, var(--color-paper));
+  --color-bad-ink: var(--color-shade);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --radius-card: var(--radius-card);
+  --radius-inner: var(--radius-inner);
 }
-
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-}
-
-html { scroll-padding-top: 7rem; }
 
 .tabular { font-variant-numeric: tabular-nums; }
+.num .c { color: var(--color-muted); }
 
-:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+/* Smoked glass: the product's surface (Dusk). Never glass on glass, never without its lit edge. */
+.glass {
+  background: var(--glass);
+  border-radius: var(--radius-card);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  box-shadow: var(--glass-hi), var(--shadow-card);
+}
 
+/* ───────────── Landing (/) ───────────── */
+.skip { position: absolute; left: var(--space-md); top: calc(-1 * var(--space-3xl)); z-index: var(--z-toast); padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-paper); border-radius: var(--radius-inner); }
+.skip:focus-visible { top: var(--space-md); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--space-lg); border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--color-light); color: var(--color-shade); font: 600 0.9375rem/1 var(--font-body); white-space: nowrap; text-decoration: none; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn:hover { background: var(--color-light-hi); }
+.btn:active { transform: translateY(1px); }
+.btn--sm { min-height: 44px; padding: 0 var(--space-md); }
+button.btn { cursor: pointer; }
+.btn[aria-busy="true"] { opacity: 0.7; cursor: progress; }
+.demo-error { flex-basis: 100%; margin: 0; color: var(--color-bad); font-size: 0.875rem; }
+.btn--ghost { background: transparent; color: var(--color-day-ink); border-color: color-mix(in oklab, var(--color-day-ink) 45%, transparent); }
+.btn--ghost:hover { background: color-mix(in oklab, var(--color-light) 10%, transparent); }
+.link-quiet { color: var(--color-day-ink); text-decoration: none; white-space: nowrap; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-pill); transition: background-color var(--dur-short) var(--ease-out); }
+.link-quiet:hover { background: color-mix(in oklab, var(--color-light) 10%, transparent); }
+.link-quiet:active, .colophon a:active { color: var(--color-accent-deep); }
+@media (prefers-reduced-motion: reduce) { .btn, .link-quiet { transition: background-color var(--dur-short) linear; } .btn:active { transform: none; } }
+
+.mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-inner); background: var(--color-light); color: var(--color-shade); font: 600 var(--text-sm)/1 var(--font-display); }
+
+/* Hero: Settled over the hour */
+.hero { position: relative; isolation: isolate; min-height: 100svh; display: grid; grid-template-rows: auto 1fr; color: var(--color-day-ink); }
+.hero__scrim { position: absolute; inset: 0; z-index: 1; background: radial-gradient(ellipse 60% 70% at 24% 58%, var(--color-paper) 30%, transparent 80%), linear-gradient(to bottom, var(--color-paper) 0, transparent 18%, transparent 72%, var(--color-paper)); }
+.hero__nav { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding-block: var(--space-md); }
+.hero__mark { display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--color-day-ink); font: 600 var(--text-lg)/1 var(--font-display); text-decoration: none; }
+.hero__nav-actions { display: flex; align-items: center; gap: var(--space-xs); }
+.hero__body { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--space-2xl); align-items: center; padding-block: var(--space-xl) var(--space-3xl); }
+.hero__text h1 { color: var(--color-day-ink); max-width: 14ch; font-size: var(--text-display-s); line-height: 1.04; }
+.hero__text .lead { margin-top: var(--space-lg); color: var(--color-day-muted); max-width: 30ch; }
+.hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-xl); }
+.hero__product { position: relative; justify-self: end; width: min(100%, 560px); padding: 0; overflow: hidden; }
+.hero__product::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: var(--glass-hi); pointer-events: none; }
+.hero__shot { margin: 0; aspect-ratio: 1160 / 1402; border-radius: inherit; }
+.hero__shot > picture, .hero__shot img { display: block; width: 100%; height: 100%; }
+.hero__shot img { object-fit: cover; object-position: 0% 0%; filter: none; }
+@media (max-width: 40rem) { .hero__shot { aspect-ratio: 750 / 906; } }
+
+/* The map: one line, upload → decode → confirm */
+.map { padding-block: var(--section-gap) var(--section-gap-s); }
+.map__head { max-width: 40rem; }
+.map__head .lead { margin-top: var(--space-md); color: var(--color-ink-2); }
+.map__flow { position: relative; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 4fr); gap: var(--space-xl); margin: var(--space-2xl) 0 0; padding: 0; list-style: none; }
+.node { position: relative; padding-top: var(--space-lg); border-top: 1px solid var(--color-rule); }
+.node + .node::before { content: ""; position: absolute; top: -5px; left: calc(-1 * var(--space-xl)); width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 8px solid var(--color-muted); }
+.node--lead { border-top-color: var(--color-accent); }
+.node h3 { font-size: var(--text-title); }
+.node p { margin-top: var(--space-sm); color: var(--color-ink-2); }
+.banks { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin: var(--space-lg) 0 0; padding: 0; list-style: none; }
+.banks li { padding: var(--space-3xs) var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-sm); }
+.decode { margin: var(--space-md) 0 0; padding: var(--space-lg); border-radius: var(--radius-inner); background: var(--color-paper-2); }
+.decode__raw { color: var(--color-ink); font-size: var(--text-lg); overflow-wrap: break-word; }
+.decode__parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); margin: var(--space-md) 0 0; }
+.decode__parts dt { color: var(--color-muted); font-size: var(--text-sm); }
+.decode__parts dd { margin: 0; color: var(--color-ink-2); }
+.decode__answer { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); margin-top: var(--space-lg); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
+.decode__answer > span:first-child { font: 600 var(--text-xl)/1.1 var(--font-display); letter-spacing: var(--tracking-display); color: var(--color-ink); }
+.decode__cat { color: var(--color-accent); font-size: var(--text-sm); }
+/* The third node states the result the decode card leads to, at title size, so its column carries weight beside the card */
+.node .node__rule { margin-top: var(--space-lg); font: 600 var(--text-title)/1.3 var(--font-display); letter-spacing: var(--tracking-display); color: var(--color-ink); text-wrap: balance; }
+
+/* Protection: ruled rows beside the head */
+.rows { padding-block: var(--section-gap-s); }
+.rows__grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap-columns); align-items: start; }
+.rows__grid > h2 { max-width: 12ch; }
+.rows__list { margin: 0; padding: 0; list-style: none; }
+.row { padding-block: var(--space-lg); border-top: 1px solid var(--color-rule); font: 600 var(--text-title)/1.3 var(--font-display); letter-spacing: var(--tracking-display); color: var(--color-ink); text-wrap: balance; }
+.row__detail { display: block; margin-top: var(--space-xs); font: 400 var(--text-sm)/1.5 var(--font-body); letter-spacing: normal; color: var(--color-muted); }
+.row:last-child { border-bottom: 1px solid var(--color-rule); }
+
+/* Auth panel: the statement river behind the promise at desktop widths; plain black below */
+.auth-panel__river { display: none; }
+@media (min-width: 64rem) {
+  /* the river runs in the middle band only, so the wordmark above and the promise below sit on plain black */
+  .river.auth-panel__river { display: flex; z-index: -1; mask-image: linear-gradient(to bottom, transparent 8%, #000 22%, #000 50%, transparent 66%); }
+}
+
+/* Black-and-white system: the big landing heads are lowercase */
+.hero__text h1, .map__head h2, .rows__grid > h2, .close__statement { text-transform: lowercase; }
+
+/* Day/night switch: a quiet square icon button, same height as the nav's small buttons */
+.theme-toggle { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid transparent; border-radius: var(--radius-inner); background: transparent; color: var(--color-ink-2); cursor: pointer; transition: color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
+.theme-toggle:hover { color: var(--color-ink); border-color: var(--color-rule); }
+.theme-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* ---------- Motion (after CRED). Every effect is decoration on top of content that is already visible and readable. ---------- */
+
+/* The statement river: raw lines drift, each with its plain answer in green */
+.river { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; justify-content: space-around; overflow: hidden; pointer-events: none; mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); }
+.river__row { display: flex; width: max-content; font: 400 var(--text-sm)/1 ui-monospace, "SF Mono", Menlo, monospace; color: color-mix(in oklab, var(--color-ink) 22%, transparent); white-space: nowrap; animation: river-drift 140s linear infinite; }
+.river__row:nth-child(even) { animation-direction: reverse; animation-duration: 170s; }
+.river__row:nth-child(3n) { animation-duration: 115s; }
+.river__run { display: flex; }
+.river__item { padding-right: var(--space-2xl); }
+.river__item b { margin-left: var(--space-xs); font: 600 var(--text-sm)/1 var(--font-body); color: color-mix(in oklab, var(--color-accent) 70%, transparent); }
+@keyframes river-drift { to { transform: translateX(-50%); } }
+
+.hero__river { top: 96px; }
+
+/* Hero entrance: the head, sentence and actions rise in once */
+@keyframes rise { from { opacity: 0; transform: translateY(28px); } }
+.hero__text > * { animation: rise 900ms var(--ease-out) both; }
+.hero__text > :nth-child(2) { animation-delay: 120ms; }
+.hero__text > :nth-child(3) { animation-delay: 240ms; }
+@keyframes fade-in { from { opacity: 0; } }
+.hero__product { animation: fade-in 1200ms var(--ease-out) 200ms both; }
+
+/* Manifesto: big serif, each word lights from grey to white as it scrolls through */
+.manifesto { padding-block: var(--section-gap) var(--section-gap-s); }
+.manifesto__text { max-width: 22ch; margin-inline: auto; font: 700 var(--text-section)/1.15 var(--font-display); letter-spacing: var(--tracking-display); color: var(--color-ink); text-wrap: pretty; }
+
+/* Decode card: the parts and the answer arrive in order as the card scrolls in */
+.decode--live .decode__answer > span:first-child { display: inline-block; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .manifesto__text { view-timeline: --manifesto block; }
+    .manifesto__text > span { color: color-mix(in oklab, var(--color-ink) 20%, transparent); animation: lit linear both; animation-timeline: --manifesto; animation-range: cover calc(20% + var(--i) * 1.4%) cover calc(24% + var(--i) * 1.4%); }
+    @keyframes lit { to { color: var(--color-ink); } }
+
+    .reveal, .map__flow > li, .rows__list > li, .close__grid > * { animation: rise linear both; animation-timeline: view(); animation-range: entry 10% cover 30%; }
+    .decode--live .decode__parts > div, .decode--live .decode__answer { animation: rise linear both; animation-timeline: view(); }
+    .decode--live .decode__parts > div:nth-child(1) { animation-range: entry 40% cover 35%; }
+    .decode--live .decode__parts > div:nth-child(2) { animation-range: entry 60% cover 40%; }
+    .decode--live .decode__parts > div:nth-child(3) { animation-range: entry 80% cover 45%; }
+    .decode--live .decode__answer { animation-range: entry 100% cover 50%; }
+
+    /* The product shot lies back in 3D and stands up as the page scrolls (CRED's card reveal) */
+    @keyframes stand-up { from { transform: perspective(1600px) rotateX(16deg) rotateY(-10deg) scale(0.94); } to { transform: none; } }
+    .hero__product { animation: fade-in 1200ms var(--ease-out) 200ms both, stand-up linear both; animation-timeline: auto, scroll(root); animation-range: normal, 0 70vh; transform-origin: 50% 100%; }
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
+  .river__row, .hero__text > *, .hero__product { animation: none; }
+}
+
+.colophon__links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-lg); margin: 0; padding: 0; list-style: none; }
+.colophon__links a { color: var(--color-ink-2); text-decoration: none; }
+.colophon__links a:hover { color: var(--color-ink); text-decoration: underline; }
+
+@media (max-width: 40rem) {
+  .hero__mark { font-size: var(--text-md); }
+  .hero__nav-actions { gap: var(--space-2xs); }
+  .hero__nav .link-quiet { padding-inline: var(--space-xs); font-size: var(--text-sm); }
+  .hero__nav .btn--sm { padding: 0 var(--space-sm); font-size: var(--text-sm); }
+}
+@media (max-width: 60rem) {
+  /* Stacked: a black veil sits behind the whole text block so the river never crosses a line of copy */
+  .hero__scrim { background: linear-gradient(to bottom, color-mix(in oklab, var(--color-paper) 40%, transparent) 0, color-mix(in oklab, var(--color-paper) 88%, transparent) 14%, color-mix(in oklab, var(--color-paper) 88%, transparent) 58%, transparent 78%, var(--color-paper)); }
+  .hero__product { justify-self: stretch; width: 100%; }
+  .hero__body, .map__flow, .rows__grid, .close__grid { grid-template-columns: minmax(0, 1fr); }
+  .hero__body { gap: var(--space-xl); }
+  .node + .node::before { display: none; }
+  .close .btn { justify-self: start; }
+  .colophon__grid { grid-template-columns: minmax(0, 1fr); }
+  .colophon__links { justify-content: flex-start; }
 }
