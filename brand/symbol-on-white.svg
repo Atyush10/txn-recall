@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Recall">
+  <!-- a string tied in a loop, the old way to remember: the statement line comes in raw, loops once, leaves decoded -->
+  <g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 44 H24 C33 44 40 37 40 28 C40 20 35 15 29 15 C22 15 18 21 18 28 C18 37 25 44 34 44" stroke="#000000"/><path d="M34 44 H58" stroke="#12A150"/></g>
+</svg>

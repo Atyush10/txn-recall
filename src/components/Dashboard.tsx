@@ -13,6 +13,7 @@ import { Transactions } from "./tabs/Transactions";
 import { Capture } from "./tabs/Capture";
 import { Upload, type StatementRow } from "./tabs/Upload";
 import { Settings } from "./tabs/Settings";
+import { ThemeToggle } from "./ThemeToggle";
 
 export interface Me {
   email: string;
@@ -123,6 +124,7 @@ export function Dashboard({ user: initialUser }: { user: Me }) {
                 </Select>
               </label>
             )}
+            <ThemeToggle />
             <Button variant="ghost" size="sm" onClick={logout} title={user.email} className="max-sm:px-3">Sign out</Button>
           </div>
         </div>
@@ -139,8 +141,8 @@ export function Dashboard({ user: initialUser }: { user: Me }) {
               )}
             >
               {t}
-              {t === "Review" && reviewCount > 0 && <span className="rounded-full bg-warn-soft px-2 text-xs leading-5 text-warn tabular"><span className="sr-only">, </span>{reviewCount}<span className="sr-only"> to review</span></span>}
-              {tab === t && <span aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-brand" />}
+              {t === "Review" && reviewCount > 0 && <span className="rounded-[var(--radius-pill)] bg-warn-soft px-2 text-xs leading-5 text-warn tabular"><span className="sr-only">, </span>{reviewCount}<span className="sr-only"> to review</span></span>}
+              {tab === t && <span aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 rounded-[var(--radius-pill)] bg-brand" />}
             </button>
           ))}
         </nav>

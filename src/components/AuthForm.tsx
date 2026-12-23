@@ -4,6 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/client/api";
 import { Alert, Button, Field, Input, Logo, cx } from "./ui";
+import { StatementRiver } from "./StatementRiver";
+import { ThemeToggle } from "./ThemeToggle";
 
 type Mode = "login" | "signup" | "forgot" | "reset" | "verify" | "resend";
 
@@ -69,19 +71,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [title, sub] = TITLES[mode];
   return (
     <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
-      {/* At desktop widths the left half is the landing's photograph under fog, with the promise set on its palest part */}
+      {/* At desktop widths the left half carries the landing's statement river behind the promise */}
       <div className="auth-panel relative isolate flex flex-col justify-between gap-10 overflow-hidden px-4 py-4 sm:px-6 lg:px-16 lg:py-10">
-        <figure aria-hidden className="auth-panel__photo">
-          <img src="/photos/vallee-brouillard-1920.jpg" width={1920} height={1254} alt="" />
-        </figure>
+        <StatementRiver className="auth-panel__river" />
+        <div className="flex items-center justify-between">
         <Link href="/" aria-label="Recall home" className="inline-flex min-h-11 items-center self-start rounded-[var(--radius-inner)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus)]">
           <Logo />
         </Link>
-        <div className="hidden space-y-6 lg:block">
+        <ThemeToggle />
+        </div>
+        <div className="hidden lg:block">
           <p className="max-w-[14ch] text-balance text-[length:var(--text-section)] leading-[1.08] tracking-[var(--tracking-display)] text-ink [font-family:var(--font-display)]">{PROMISE}</p>
-          <p data-credits className="text-sm text-ink-2">
-            Photograph: <a href="https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg" className="underline underline-offset-2">Thomas Bresson</a> (CC BY 3.0, Wikimedia Commons)
-          </p>
         </div>
       </div>
       <div className="flex items-center justify-center bg-surface px-4 py-10 sm:px-6 lg:px-16 lg:py-16">

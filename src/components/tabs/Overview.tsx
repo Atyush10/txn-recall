@@ -88,9 +88,9 @@ export function Overview({ txns, all, budgets, month, onGoReview, onGoUpload }: 
                       {inr(c.amount)}{budget != null && <span className="font-normal text-muted"> / {inr(budget)}</span>}{over && <span className="sr-only"> (over budget)</span>}
                     </span>
                   </div>
-                  <div className="relative mt-2 h-2 rounded-full bg-surface-2">
-                    <div className={cx("h-2 rounded-full", over || c.category === "Uncategorised" ? "bg-warn" : "bg-ink-2/70")} style={{ width: `${(c.amount / maxCat) * 100}%` }} />
-                    {budget != null && <div aria-hidden className="absolute -top-1 h-4 w-0.5 rounded-full bg-muted" style={{ left: `${Math.min(100, (budget / maxCat) * 100)}%` }} />}
+                  <div className="relative mt-2 h-2 rounded-[var(--radius-pill)] bg-surface-2">
+                    <div className={cx("h-2 rounded-[var(--radius-pill)]", over || c.category === "Uncategorised" ? "bg-warn" : "bg-ink-2/70")} style={{ width: `${(c.amount / maxCat) * 100}%` }} />
+                    {budget != null && <div aria-hidden className="absolute -top-1 h-4 w-0.5 rounded-[var(--radius-pill)] bg-muted" style={{ left: `${Math.min(100, (budget / maxCat) * 100)}%` }} />}
                   </div>
                 </li>
               );

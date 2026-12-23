@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/server/session";
+import { Mark } from "@/components/ui";
+import { StatementRiver } from "@/components/StatementRiver";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 /*
- * Landing: Map / Diagram shape (Hallmark draw 3f43e4), Dusk theme.
+ * Landing: Map / Diagram shape (Hallmark draw 3f43e4), Noir theme (after CRED).
  * Every line of copy is the original page's, redistributed; reworded lines are listed in the redesign handoff.
  */
+
+/* Read word by word as it scrolls past (CRED-style); every word is visible without the effect */
+const MANIFESTO = "Your bank keeps the amount and a line of code. You keep forgetting the reason. Recall gives every line its reason back, and remembers it next month.".split(" ");
 
 const BANKS = ["HDFC", "SBI", "ICICI", "Axis", "Kotak"];
 
@@ -23,26 +29,18 @@ export default async function Home() {
     <>
       <a className="skip" href="#main">Skip to content</a>
 
-      {/* Hero: Settled. The photograph is the hour (fog), the head sits on its palest part, the product in glass on its darker side. */}
+      {/* Hero: the product's own material moves behind the head: raw statement lines drifting past, each with its plain answer */}
       <header className="hero">
-        <figure className="hero__photo" data-slot="hero-photo" data-alt="Land at the turn of the light: fog in a valley under an apricot sky">
-          <img
-            src="/photos/vallee-brouillard-1920.jpg"
-            width={1920}
-            height={1254}
-            alt=""
-            fetchPriority="high"
-            style={{ objectPosition: "38% 60%" }}
-          />
-        </figure>
+        <StatementRiver className="hero__river" />
         <div className="hero__scrim" aria-hidden />
 
         <nav className="hero__nav container" aria-label="Main">
           <Link href="/" aria-label="Recall home" className="hero__mark">
-            <span aria-hidden className="mark">R</span>
+            <Mark />
             Recall
           </Link>
           <div className="hero__nav-actions">
+            <ThemeToggle />
             <Link href="/login" className="link-quiet">Sign in</Link>
             <Link href="/signup" className="btn btn--ghost btn--sm">Create account</Link>
           </div>
@@ -70,6 +68,14 @@ export default async function Home() {
       </header>
 
       <main>
+        <section className="manifesto" aria-label="Why Recall">
+          <p className="container manifesto__text">
+            {MANIFESTO.map((w, i) => (
+              <span key={i} style={{ ["--i" as string]: i }}>{w} </span>
+            ))}
+          </p>
+        </section>
+
         {/* The map: one real bank line traced through Recall. Built from the page's own facts. */}
         <section className="map" aria-labelledby="map-head">
           <div className="container">
@@ -90,7 +96,7 @@ export default async function Home() {
               </li>
               <li className="node node--lead">
                 <h3>We decode every line</h3>
-                <figure className="decode">
+                <figure className="decode decode--live">
                   <figcaption className="visually-hidden">An example statement line and what Recall reads from it</figcaption>
                   <p className="decode__raw num">UPI/DR/4345…/Q912345678/YESB</p>
                   <dl className="decode__parts">
@@ -137,16 +143,13 @@ export default async function Home() {
 
       <footer className="colophon">
         <div className="container colophon__grid">
-          <span className="colophon__mark"><span aria-hidden className="mark">R</span>Recall</span>
+          <span className="colophon__mark"><Mark />Recall</span>
           <ul className="colophon__links">
             <li><Link href="/privacy">Privacy</Link></li>
             <li><Link href="/terms">Terms</Link></li>
             <li><Link href="/contact">Contact</Link></li>
             <li><Link href="/login">Sign in</Link></li>
           </ul>
-          <p className="colophon__credits" data-credits>
-            Photographs: <a href="https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg">Thomas Bresson</a> (CC BY 3.0, Wikimedia Commons)
-          </p>
         </div>
       </footer>
     </>

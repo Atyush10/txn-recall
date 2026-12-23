@@ -34,7 +34,7 @@ export default function Contact() {
           <p>Under India’s Digital Personal Data Protection Act, 2023.</p>
           <p>See also our <Link href="/privacy" className="text-brand underline underline-offset-2 hover:text-brand-hi active:text-ink rounded-[var(--radius-inner)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus)]">privacy notice</Link> and <Link href="/terms" className="text-brand underline underline-offset-2 hover:text-brand-hi active:text-ink rounded-[var(--radius-inner)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus)]">terms of use</Link>.</p>
         </div>
-        <p role="note" className="mt-6 inline-flex rounded-full border border-warn px-3 py-1 text-sm font-medium text-warn">
+        <p role="note" className="mt-6 inline-flex rounded-[var(--radius-pill)] border border-warn px-3 py-1 text-sm font-medium text-warn">
           Draft, pending legal review before launch
         </p>
 

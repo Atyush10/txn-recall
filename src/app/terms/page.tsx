@@ -18,7 +18,7 @@ export default function Terms() {
           <p>Version 2026-12</p>
           <p>Please read these together with our <Link href="/privacy" className="text-brand underline underline-offset-2 hover:text-brand-hi active:text-ink rounded-[var(--radius-inner)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus)]">privacy notice</Link>.</p>
         </div>
-        <p role="note" className="mt-6 inline-flex rounded-full border border-warn px-3 py-1 text-sm font-medium text-warn">
+        <p role="note" className="mt-6 inline-flex rounded-[var(--radius-pill)] border border-warn px-3 py-1 text-sm font-medium text-warn">
           Draft, needs legal review before launch
         </p>
 

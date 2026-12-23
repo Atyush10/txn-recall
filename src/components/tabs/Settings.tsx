@@ -144,7 +144,7 @@ export function Settings({ user, setUser, data, onChanged }: { user: Me; setUser
           <Card className="space-y-3">
             <h2 className="max-w-none text-lg font-medium">Your data</h2>
             <p className="text-sm text-muted">Download everything as a spreadsheet: for Excel, your CA or a reimbursement claim.</p>
-            <a href="/api/export" className="inline-flex min-h-10 items-center rounded-full border border-line bg-[color-mix(in_oklab,var(--color-light)_4%,transparent)] px-6 text-sm font-medium text-ink transition-colors duration-200 hover:bg-surface-2 active:translate-y-px">Export CSV</a>
+            <a href="/api/export" className="inline-flex min-h-10 items-center rounded-[var(--radius-pill)] border border-line bg-[color-mix(in_oklab,var(--color-light)_4%,transparent)] px-6 text-sm font-medium text-ink transition-colors duration-200 hover:bg-surface-2 active:translate-y-px">Export CSV</a>
           </Card>
         </div>
       </div>

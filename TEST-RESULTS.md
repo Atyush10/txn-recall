@@ -4,6 +4,9 @@
 |---|---|
 | Type-check (`tsc --noEmit`) | ✅ clean |
 | Lint (eslint 9) | ✅ 0 errors; 2 warnings (`<img>` for the fog photograph on the landing and the auth panel, intentional: fixed-size assets under a strict CSP) |
+| Noir restyle, 22 Dec 2026 (tokens, fonts, radii) | ✅ tsc clean, lint 0 errors, 351 tests, smoke 53/53; checked by eye at 1440 and 375 on /, /login, /app (Overview, Transactions) |
+| Day/night toggle (22 Dec 2026) | ✅ cookie-driven, server renders `data-theme="day"` on first byte (checked in the raw HTML); landing and app checked by eye in day; lint clean, 351 tests, smoke 53/53 |
+| Motion, statement river, new logo (22 Dec 2026) | ✅ tsc clean, lint 0 errors 0 warnings (photo removed), 351 tests, smoke 53/53; checked by eye at 1440 and 375 on / and /signup. Exposure probe on the dev server: 2 traversal paths (`/%2e%2e/.env`, `/_next/static/../../.env`) answer 400, rejected not served; the probe wants 404, re-run against a production build before launch |
 | Unit tests (`npm test`, vitest 5.1.2) | ✅ **351 passed** + 1 documented known gap (`it.fails`) |
 | Coverage | ✅ 99.8% lines · 94% branches · 98% functions |
 | API end-to-end, dev (`npm run smoke`) | ✅ **53 / 53**, three consecutive runs, 0 server errors |

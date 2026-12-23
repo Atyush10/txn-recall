@@ -20,7 +20,7 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button({ 
       type={type ?? "button"}
       {...p}
       className={cx(
-        "relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium",
+        "relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-pill)] font-medium",
         "transition-[background-color,color,transform] duration-200 ease-out active:translate-y-px",
         "disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0 aria-busy:cursor-progress",
         size === "sm" && "min-h-9 px-4 text-sm after:absolute after:-inset-1 after:content-['']",
@@ -72,7 +72,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           shape === "pill" ? "pl-3 pr-8 sm:pl-4 sm:pr-10" : "pl-4 pr-10",
           "outline-2 -outline-offset-2 outline-transparent focus-visible:outline-[color:var(--color-focus)]",
           "cursor-pointer disabled:cursor-not-allowed disabled:opacity-55",
-          shape === "pill" ? "rounded-full" : "rounded-[var(--radius-inner)]",
+          shape === "pill" ? "rounded-[var(--radius-pill)]" : "rounded-[var(--radius-inner)]",
           size_ === "lg" ? "min-h-12 text-base" : "min-h-10 text-sm",
           className,
         )}
@@ -123,7 +123,7 @@ export function CategoryBadge({ category }: { category: Category }) {
   return (
     <span
       className={cx(
-        "inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-sm",
+        "inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] border px-2 py-0.5 text-sm",
         category === "Uncategorised" ? "border-warn text-warn" : "border-line text-ink-2",
       )}
     >
@@ -143,11 +143,20 @@ export const inr = (n: number, opts: { sign?: boolean } = {}) => {
   return opts.sign ? (n < 0 ? `−${s}` : `+${s}`) : s;
 };
 
-/** The Recall mark: the R in a periwinkle tile beside the wordmark (kept from the original). */
+/** The Recall mark: a string tied in a loop (the old way to remember); the line leaves the loop decoded, in green. */
+export function Mark({ size = 28 }: { size?: number }) {
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 64 64" fill="none" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+      <path d="M6 44 H24 C33 44 40 37 40 28 C40 20 35 15 29 15 C22 15 18 21 18 28 C18 37 25 44 34 44" stroke="currentColor" />
+      <path d="M34 44 H58" stroke="var(--color-accent)" />
+    </svg>
+  );
+}
+
 export function Logo() {
   return (
-    <span className="inline-flex items-center gap-2 font-medium text-ink [font-family:var(--font-display)]">
-      <span aria-hidden className="grid h-7 w-7 place-items-center rounded-[var(--radius-inner)] bg-brand text-sm text-brand-ink">R</span>
+    <span className="inline-flex items-center gap-2 font-semibold text-ink [font-family:var(--font-display)]">
+      <Mark />
       Recall
     </span>
   );
