@@ -25,6 +25,7 @@ export default function Privacy() {
             <li><b className="font-semibold text-ink">Account:</b> email, optional name and a password hash, to let you sign in.</li>
             <li><b className="font-semibold text-ink">Statements you upload:</b> date, amount, balance and the bank narration of each line, only to describe and categorise your transactions and show budgets and insights to you.</li>
             <li><b className="font-semibold text-ink">Your inputs:</b> categories, rules, Quick Capture notes and budgets.</li>
+            <li><b className="font-semibold text-ink">Product measurement:</b> for each upload, how many lines were labelled automatically, tagged by you or still waiting for review, and how long the Review inbox took to clear. Only counts and times: no amounts, names, narrations or notes, and nothing that links them to you, so they are kept after you delete your account.</li>
           </ul>
         </section>
 

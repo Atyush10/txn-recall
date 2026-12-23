@@ -133,6 +133,14 @@ check "demo sessions are isolated"      "$(req -c $D2 -X POST $B/api/demo >/dev/
 check "demo can't turn on AI"           "$(req -b $D -X PATCH -H 'Content-Type: application/json' -d '{"aiEnabled":true}' $B/api/me)" 403
 check "demo can't run the AI fallback"  "$(req -b $D -X POST $B/api/ai/enrich)" 403
 check "demo account has no usable password" "$(req -H 'Content-Type: application/json' -d "$(printf '{"email":"%s","password":"%s"}' "$DEMO_EMAIL" 'a-guess-at-the-demo-password')" $B/api/auth/login)" 401
+check "metrics: upload counted, inbox not yet opened" "$($TESTDB metric-for-user "$UID_D" | cut -d' ' -f1,3,4)" "demo - -"
+check "metrics need a session"          "$(req -X POST -H 'Content-Type: application/json' -d '{"event":"open"}' $B/api/metrics/inbox)" 401
+check "metrics: inbox open recorded"    "$(req -b $D -X POST -H 'Content-Type: application/json' -d '{"event":"open"}' $B/api/metrics/inbox)$($TESTDB metric-for-user "$UID_D" | cut -d' ' -f3,4)" "200opened -"
+req -b $D $B/api/transactions >/dev/null
+IDS=$(node -pe 'JSON.stringify(require(process.argv[1]).txns.filter(t=>t.confidence!=="high").map(t=>t.id))' $T/out.json)
+req -b $D -X POST -H 'Content-Type: application/json' -d "{\"ids\":$IDS,\"description\":\"Smoke label\",\"category\":\"Shopping\"}" $B/api/transactions/bulk >/dev/null
+check "metrics: inbox cleared after tagging everything" "$(req -b $D -X POST -H 'Content-Type: application/json' -d '{"event":"change"}' $B/api/metrics/inbox)$($TESTDB metric-for-user "$UID_D" | cut -d' ' -f3,4)" "200opened cleared"
+check "metrics: counts move from review to tagged" "$($TESTDB metric-for-user "$UID_D" | cut -d' ' -f2 | cut -d/ -f1,4)" "150/0"
 for i in 1 2 3; do req -X POST $B/api/demo >/dev/null; done
 check "demo creation is rate-limited"   "$(req -X POST $B/api/demo)" 429
 $TESTDB age-user "$UID_D" 25; npm run -s purge >/dev/null

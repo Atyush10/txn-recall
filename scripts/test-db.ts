@@ -29,6 +29,11 @@ async function main() {
       prisma.emailVerificationToken.count({ where: { userId } }),
     ]);
     console.log(counts.reduce((a, b) => a + b, 0));
+  } else if (cmd === "metric-for-user") {
+    // The measurement row for a user's latest upload: counts and whether the inbox was opened/cleared
+    const st = await prisma.statement.findFirst({ where: { userId: process.argv[3] }, orderBy: { uploadedAt: "desc" } });
+    const m = st && (await prisma.uploadMetric.findUnique({ where: { statementId: st.id } }));
+    console.log(m ? `${m.isDemo ? "demo" : "real"} ${m.totalLines}/${m.autoDone}/${m.taggedByUser}/${m.stillInReview} ${m.inboxOpenedAt ? "opened" : "-"} ${m.inboxClearedAt ? "cleared" : "-"}` : "none");
   } else if (cmd === "age-user") {
     // Back-dates an account so retention rules (demo 24 h, unverified 7 d) can be tested without waiting
     await prisma.user.update({ where: { id: process.argv[3] }, data: { createdAt: new Date(Date.now() - Number(process.argv[4]) * 3600_000) } });

@@ -163,3 +163,22 @@ model RateLimit {
   count     Int
   windowEnd DateTime
 }
+
+/// User-testing measurement, one row per upload. Counts and timestamps only: never amounts, narrations,
+/// payee names or notes, and no link to the user, so it holds no personal data and survives account deletion.
+model UploadMetric {
+  id             String    @id @default(cuid())
+  /// The upload it measures (no foreign key: the statement may be deleted, the counts stay)
+  statementId    String    @unique
+  isDemo         Boolean
+  totalLines     Int
+  autoDone       Int
+  taggedByUser   Int
+  stillInReview  Int
+  inboxOpenedAt  DateTime?
+  inboxClearedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([isDemo, createdAt])
+}

@@ -1,5 +1,6 @@
 import { prisma } from "@/server/db";
 import { HttpError, json, limit, readBody, userRoute } from "@/server/http";
+import { measureUpload } from "@/server/metrics";
 import { importStatement } from "@/server/statements";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -21,5 +22,6 @@ export const POST = userRoute(async (req, user) => {
   if (!/\.(csv|txt)$/i.test(file.name) && !/csv|text\/plain/.test(file.type)) throw new HttpError(415, "Upload a CSV export of your statement (PDF support is coming)");
   const text = await file.text();
   const result = await importStatement(user.id, file.name, text);
+  if (result.statementId) await measureUpload(user.id, result.statementId, user.isDemo);
   return json(result, { status: result.statementId ? 201 : 200 });
 });

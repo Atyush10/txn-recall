@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { CATEGORIES, type Category, type Enriched } from "@/lib/types";
 import { memoryJoggers, reviewGroups, type JoggerIndex, type ReviewGroup } from "@/lib/engine/insights";
@@ -30,6 +30,13 @@ export function Review({ txns, index, onEdit, onChanged, otherMonths }: { txns: 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const queue = useMemo(() => txns.filter(needsReview), [txns]);
   const groups = useMemo(() => reviewGroups(queue), [queue]);
+  // User-testing measurement (counts only): first open, then every change to what's left
+  const firstReport = useRef(true);
+  useEffect(() => {
+    const event = firstReport.current ? "open" : "change";
+    firstReport.current = false;
+    void api("/api/metrics/inbox", { method: "POST", json: { event } }).catch(() => {});
+  }, [queue.length]);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
