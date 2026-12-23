@@ -262,10 +262,13 @@ describe("matchNotes", () => {
   it("does not match beyond 2 days (US5: 3 Nov note vs 6 Nov debit)", () => {
     expect(matchNotes([raw("x", -60, "2026-11-06", "t1")], [note("n1", "2026-11-03", 60)]).size).toBe(0);
   });
-  it("amount tolerance is +-0.5", () => {
+  it("amount must match exactly, to the paisa", () => {
     const t = raw("x", -60, "2026-11-03", "t1");
-    expect(matchNotes([t], [note("n1", "2026-11-03", 60.5)]).size).toBe(1);
-    expect(matchNotes([t], [note("n1", "2026-11-03", 59.5)]).size).toBe(1);
+    // Requirement change (Dec 2026): exact amount to the paisa; the old ±₹0.50 tolerance is gone
+    expect(matchNotes([t], [note("n1", "2026-11-03", 60)]).size).toBe(1);
+    expect(matchNotes([t], [note("n1", "2026-11-03", 60.5)]).size).toBe(0);
+    expect(matchNotes([t], [note("n1", "2026-11-03", 59.5)]).size).toBe(0);
+    expect(matchNotes([t], [note("n1", "2026-11-03", 60.01)]).size).toBe(0);
     expect(matchNotes([t], [note("n1", "2026-11-03", 60.6)]).size).toBe(0);
     expect(matchNotes([t], [note("n1", "2026-11-03", 61)]).size).toBe(0);
   });
@@ -291,6 +294,35 @@ describe("matchNotes", () => {
   });
   it("matches across a month boundary", () => {
     expect(matchNotes([raw("x", -60, "2026-12-01", "t")], [note("n1", "2026-11-30", 60)]).size).toBe(1);
+  });  it("one candidate line: a sure match (not ambiguous)", () => {
+    expect(matchNotes([raw("x", -60, "2026-11-04", "t")], [note("n1", "2026-11-03", 60)]).get("t")?.ambiguous).toBe(false);
+  });
+  it("2+ candidates: the closest date is suggested and flagged ambiguous", () => {
+    const m = matchNotes([raw("x", -60, "2026-11-05", "far"), raw("x", -60, "2026-11-04", "near")], [note("n1", "2026-11-03", 60)]);
+    expect([...m.keys()]).toEqual(["near"]);
+    expect(m.get("near")?.ambiguous).toBe(true);
+  });
+  it("a second note can't make the leftover line look sure: both stay ambiguous", () => {
+    const m = matchNotes([raw("x", -60, "2026-11-03", "a"), raw("x", -60, "2026-11-03", "b")], [note("n1", "2026-11-03", 60), note("n2", "2026-11-03", 60)]);
+    expect([...m.values()].map((n) => n.ambiguous)).toEqual([true, true]);
+  });
+  it("a different amount nearby does not make a match ambiguous", () => {
+    expect(matchNotes([raw("x", -60, "2026-11-03", "t"), raw("x", -61, "2026-11-03", "u")], [note("n1", "2026-11-03", 60)]).get("t")?.ambiguous).toBe(false);
+  });
+});
+
+describe("enrichAll: Quick Capture confidence", () => {
+  const n1: QuickNote = { id: "n1", date: "2026-11-03", amount: 60, note: "chai", category: "Food & Dining", createdAt: "" };
+  it("one candidate with a category: High, done", () => {
+    const [e] = enrichAll([raw("x", -60, "2026-11-03", "t")], { notes: [n1] });
+    expect([e.confidence, e.source, e.description]).toEqual(["high", "note", "chai"]);
+  });
+  it("two candidates: the closest gets the note at Medium and goes to Review; the other is untouched", () => {
+    const es = enrichAll([raw("x", -60, "2026-11-03", "near"), raw("x", -60, "2026-11-05", "far")], { notes: [n1] });
+    const near = es.find((e) => e.id === "near")!;
+    expect([near.confidence, near.source, near.noteId]).toEqual(["medium", "note", "n1"]);
+    expect(near.reason).toMatch(/please confirm/);
+    expect(es.find((e) => e.id === "far")!.noteId).toBeUndefined();
   });
 });
 
